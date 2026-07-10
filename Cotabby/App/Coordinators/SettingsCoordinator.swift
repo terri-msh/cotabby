@@ -15,6 +15,9 @@ final class SettingsCoordinator: NSObject, NSWindowDelegate {
     private let permissionManager: PermissionManager
     private let permissionGuidanceController: PermissionGuidanceController
     private let suggestionSettings: SuggestionSettingsModel
+    private let personalizationSettings: PersonalizationSettingsModel
+    private let personalizationService: PersonalizationService
+    private let personalizationAnalyticsStore: PersonalizationAnalyticsStore
     private let openAICompatibleConnectionModel: OpenAICompatibleConnectionModel
     private let foundationModelAvailabilityService: FoundationModelAvailabilityService
     private let runtimeModel: RuntimeBootstrapModel
@@ -40,6 +43,9 @@ final class SettingsCoordinator: NSObject, NSWindowDelegate {
         permissionManager: PermissionManager,
         permissionGuidanceController: PermissionGuidanceController,
         suggestionSettings: SuggestionSettingsModel,
+        personalizationSettings: PersonalizationSettingsModel,
+        personalizationService: PersonalizationService,
+        personalizationAnalyticsStore: PersonalizationAnalyticsStore,
         openAICompatibleConnectionModel: OpenAICompatibleConnectionModel,
         foundationModelAvailabilityService: FoundationModelAvailabilityService,
         runtimeModel: RuntimeBootstrapModel,
@@ -55,6 +61,9 @@ final class SettingsCoordinator: NSObject, NSWindowDelegate {
         self.permissionManager = permissionManager
         self.permissionGuidanceController = permissionGuidanceController
         self.suggestionSettings = suggestionSettings
+        self.personalizationSettings = personalizationSettings
+        self.personalizationService = personalizationService
+        self.personalizationAnalyticsStore = personalizationAnalyticsStore
         self.openAICompatibleConnectionModel = openAICompatibleConnectionModel
         self.foundationModelAvailabilityService = foundationModelAvailabilityService
         self.runtimeModel = runtimeModel
@@ -84,6 +93,9 @@ final class SettingsCoordinator: NSObject, NSWindowDelegate {
                     permissionManager: permissionManager,
                     permissionGuidanceController: permissionGuidanceController,
                     suggestionSettings: suggestionSettings,
+                    personalizationSettings: personalizationSettings,
+                    personalizationService: personalizationService,
+                    personalizationAnalyticsStore: personalizationAnalyticsStore,
                     openAICompatibleConnectionModel: openAICompatibleConnectionModel,
                     foundationModelAvailabilityService: foundationModelAvailabilityService,
                     runtimeModel: runtimeModel,

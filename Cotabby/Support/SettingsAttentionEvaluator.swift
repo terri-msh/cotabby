@@ -59,7 +59,7 @@ enum SettingsAttentionEvaluator {
         switch category {
         case .permissions:
             guard !inputs.permissionsGranted else { return nil }
-            return "Cotabby needs more access to run. Grant the permissions below to enable autocomplete."
+            return "Cotabbist needs more access to run. Grant the permissions below to enable autocomplete."
 
         case .engineAndModel:
             switch inputs.selectedEngine {
@@ -75,7 +75,8 @@ enum SettingsAttentionEvaluator {
                 return inputs.endpointConfigurationError ?? inputs.endpointConnectionFailedReason
             }
 
-        case .home, .general, .appearance, .emoji, .writing, .context, .shortcuts, .apps, .performance, .about:
+        case .home, .general, .appearance, .emoji, .writing, .personalization, .context,
+             .shortcuts, .apps, .performance, .about:
             return nil
         }
     }

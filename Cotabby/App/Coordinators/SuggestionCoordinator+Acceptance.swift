@@ -43,7 +43,7 @@ extension SuggestionCoordinator {
     ) -> Bool {
         guard permissionManager.inputMonitoringGranted else {
             return passTabThrough(
-                reason: "Input Monitoring permission is required before Cotabby can accept suggestions."
+                reason: "Input Monitoring permission is required before Cotabbist can accept suggestions."
             )
         }
 
@@ -139,9 +139,17 @@ extension SuggestionCoordinator {
             return false
         }
 
+        let analyticsRequestID = activeSuggestionAnalyticsRequestID
         deferAcceptanceBookkeeping { [weak self] in
             self?.recordAcceptedWords(from: acceptedChunk)
             self?.recordSuggestionAcceptedIfFirstChunk(of: sessionForAcceptance)
+            self?.personalizationService?.recordAcceptedCompletion(context: liveContext)
+            if let analyticsRequestID {
+                self?.personalizationAnalyticsStore?.recordAccepted(
+                    requestID: analyticsRequestID,
+                    characterCount: acceptedChunk.count
+                )
+            }
         }
 
         // The insert just made every geometry cache built from pre-insert reads stale: child-run
@@ -582,6 +590,12 @@ extension SuggestionCoordinator {
         clearDiagnostics: Bool = true
     ) {
         CotabbyLogger.suggestion.debug("Invalidating active suggestion: \(reason)")
+        if let activeSuggestionAnalyticsRequestID {
+            personalizationAnalyticsStore?.recordTerminal(
+                requestID: activeSuggestionAnalyticsRequestID,
+                reason: reason
+            )
+        }
         // The dying session is exactly what a backspace-rollback wants restored a moment later;
         // remember it (string-only) before the state is torn down.
         if let session = interactionState.activeSession, !session.kind.isCorrection {
@@ -606,6 +620,12 @@ extension SuggestionCoordinator {
         acceptanceAction: String
     ) {
         let generation = latestGenerationNumber
+        if let activeSuggestionAnalyticsRequestID {
+            personalizationAnalyticsStore?.recordTerminal(
+                requestID: activeSuggestionAnalyticsRequestID,
+                reason: reason
+            )
+        }
         clearSuggestion(clearDiagnostics: false)
         latestAcceptanceAction = acceptanceAction
         hideOverlay(reason: reason)

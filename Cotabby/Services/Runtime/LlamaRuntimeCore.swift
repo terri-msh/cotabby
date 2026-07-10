@@ -1,6 +1,7 @@
 import Foundation
 import Logging
 import CotabbyInference
+import CxxStdlib
 
 /// File overview:
 /// Owns the C++ inference engine and manages the autocomplete KV cache lifecycle. This is the
@@ -33,6 +34,9 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
     private var autocompletePromptBytes: [UInt8] = []
     private var autocompletePromptTokens: [Int32] = []
     private var autocompleteSamplingFingerprint: SamplingFingerprint?
+    /// Monotonic revision prevents an older detached profile build from replacing a newer settings
+    /// update if task scheduling acquires `autocompleteLock` out of submission order.
+    private var personalizationRevision: UInt64 = 0
 
     /// The sequence the in-flight autocomplete operation is decoding into, published for
     /// `abortInFlightGeneration` to target from the canceller's thread. Guarded by its own lock
@@ -287,6 +291,72 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         engine.cancelSequence(target)
     }
 
+    /// Tokenizes a bounded local corpus with the currently loaded model and rebuilds the native
+    /// n-gram adjustment table. The same lock as generation protects both tokenizer/model lifetime
+    /// and the decoder thread's view of the profile.
+    func configurePersonalization(
+        corpus: [String],
+        strength: PersonalizationStrength,
+        revision: UInt64
+    ) -> Int {
+        autocompleteLock.lock()
+        defer { autocompleteLock.unlock() }
+
+        guard revision >= personalizationRevision else {
+            return Int(engine.getPersonalizationEntryCount())
+        }
+        personalizationRevision = revision
+
+        engine.configurePersonalization(
+            strength.coefficient,
+            strength.branchThreshold,
+            strength.steepness,
+            strength.depthGrowth
+        )
+        guard preparedRuntime != nil, strength != .off, !corpus.isEmpty else {
+            engine.clearPersonalizationProfile()
+            return 0
+        }
+
+        var flattened: [Int32] = []
+        var lengths: [Int32] = []
+        for document in corpus {
+            let utf8Count = document.utf8.count
+            guard utf8Count > 0 else { continue }
+            let tokenVector = engine.tokenizeWithOptions(
+                document,
+                Int32(utf8Count),
+                false,
+                false
+            )
+            var tokens: [Int32] = []
+            tokens.reserveCapacity(Int(tokenVector.size()))
+            for index in 0..<Int(tokenVector.size()) {
+                tokens.append(tokenVector[index])
+            }
+            guard !tokens.isEmpty else { continue }
+            flattened.append(contentsOf: tokens)
+            lengths.append(Int32(tokens.count))
+        }
+
+        guard !flattened.isEmpty, !lengths.isEmpty else {
+            engine.clearPersonalizationProfile()
+            return 0
+        }
+        flattened.withUnsafeBufferPointer { tokenBuffer in
+            lengths.withUnsafeBufferPointer { lengthBuffer in
+                engine.rebuildPersonalizationProfile(
+                    tokenBuffer.baseAddress,
+                    Int32(tokenBuffer.count),
+                    lengthBuffer.baseAddress,
+                    Int32(lengthBuffer.count),
+                    5
+                )
+            }
+        }
+        return Int(engine.getPersonalizationEntryCount())
+    }
+
     private func setAbortTarget(_ sequenceID: Int32) {
         abortTargetLock.lock()
         abortTargetSequenceID = sequenceID
@@ -370,6 +440,10 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         var sumLogprob = 0.0
         var stopReason = "budget_exhausted"
         var engineCancelled = false
+        var personalizationMatchedSteps = 0
+        var personalizationMaximumOrder = 0
+        var personalizationMaximumAdjustmentCount = 0
+        var personalizationMaximumScale = 0.0
 
         for _ in 0 ..< options.maxPredictionTokens {
             // Cooperative cancellation: when the wrapping Task is cancelled (caller hit a new
@@ -382,6 +456,19 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
             }
 
             let result = engine.sampleNext(sequenceID)
+            let matchDepth = Int(result.personalization_match_depth)
+            if matchDepth > 0 {
+                personalizationMatchedSteps += 1
+                personalizationMaximumOrder = max(personalizationMaximumOrder, matchDepth)
+                personalizationMaximumAdjustmentCount = max(
+                    personalizationMaximumAdjustmentCount,
+                    Int(result.personalization_adjustment_count)
+                )
+                personalizationMaximumScale = max(
+                    personalizationMaximumScale,
+                    Double(result.personalization_scale)
+                )
+            }
 
             if result.was_cancelled {
                 stopReason = "engine_cancelled"
@@ -441,18 +528,30 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         let averageLogprob: Double? = options.confidenceFloor > -.infinity && tokensGenerated > 0
             ? sumLogprob / Double(tokensGenerated)
             : nil
+        let personalizationDiagnostics = personalizationMatchedSteps > 0
+            ? PersonalizationGenerationDiagnostics(
+                matchedTokenCount: personalizationMatchedSteps,
+                maximumMatchedOrder: personalizationMaximumOrder,
+                maximumAdjustmentCount: personalizationMaximumAdjustmentCount,
+                maximumScale: personalizationMaximumScale
+            )
+            : nil
         if Self.shouldSuppress(sumLogprob: sumLogprob, tokensGenerated: tokensGenerated, options: options) {
             let suppressed = LlamaGenerationOutput(
                 text: "",
                 averageLogprob: averageLogprob,
-                suppressedByLowConfidence: true
+                suppressedByLowConfidence: true,
+                stopReason: stopReason,
+                personalizationDiagnostics: personalizationDiagnostics
             )
             return (suppressed, engineCancelled)
         }
         let output = LlamaGenerationOutput(
             text: generatedText,
             averageLogprob: averageLogprob,
-            suppressedByLowConfidence: false
+            suppressedByLowConfidence: false,
+            stopReason: stopReason,
+            personalizationDiagnostics: personalizationDiagnostics
         )
         return (output, engineCancelled)
     }
@@ -699,8 +798,13 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
     private func tokenize(_ text: String) -> [Int32] {
         let utf8Count = text.utf8.count
         guard utf8Count > 0 else { return [] }
-        let vec = engine.tokenize(text, Int32(utf8Count))
-        return Array(vec)
+        let vector = engine.tokenize(text, Int32(utf8Count))
+        var tokens: [Int32] = []
+        tokens.reserveCapacity(Int(vector.size()))
+        for index in 0..<Int(vector.size()) {
+            tokens.append(vector[index])
+        }
+        return tokens
     }
 
     private static func extractPiece(_ result: SampleResult) -> String {

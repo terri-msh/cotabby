@@ -21,7 +21,7 @@ struct GeneralPaneView: View {
                 Toggle(isOn: globallyEnabledBinding) {
                     SettingsRowLabel(
                         title: "Enable Globally",
-                        description: "Turn Cotabby off everywhere without quitting the app.",
+                        description: "Turn Cotabbist off everywhere without quitting the app.",
                         systemImage: "power"
                     )
                 }
@@ -43,7 +43,7 @@ struct GeneralPaneView: View {
                 LaunchAtLogin.Toggle {
                     SettingsRowLabel(
                         title: "Open at Login",
-                        description: "Start Cotabby automatically when you log in to your Mac.",
+                        description: "Start Cotabbist automatically when you log in to your Mac.",
                         systemImage: "arrow.right.circle"
                     )
                 }
@@ -113,14 +113,14 @@ struct GeneralPaneView: View {
 
             Section("Reset") {
                 LabeledContent {
-                    Button("Reset All Settings…", role: .destructive) {
+                    Button("Reset Autocomplete Settings…", role: .destructive) {
                         isShowingResetConfirmation = true
                     }
                 } label: {
                     SettingsRowLabel(
-                        title: "Reset All Settings",
-                        description: "Restore every Cotabby setting to its original default. This does not change " +
-                            "macOS permissions, your Open at Login choice, or your accepted-word count.",
+                        title: "Reset Autocomplete Settings",
+                        description: "Restore autocomplete behavior and appearance defaults. This does not change " +
+                            "personalization data or consent, macOS permissions, Open at Login, or accepted words.",
                         systemImage: "arrow.counterclockwise"
                     )
                 }
@@ -128,16 +128,16 @@ struct GeneralPaneView: View {
             }
         }
         .confirmationDialog(
-            "Reset all settings to their defaults?",
+            "Reset autocomplete settings to their defaults?",
             isPresented: $isShowingResetConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Reset All Settings", role: .destructive) {
+            Button("Reset Autocomplete Settings", role: .destructive) {
                 suggestionSettings.resetToDefaults()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every Cotabby setting returns to its original default. This can't be undone.")
+            Text("Autocomplete behavior and appearance return to their defaults. This can't be undone.")
         }
     }
 

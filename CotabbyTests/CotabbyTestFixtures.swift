@@ -124,7 +124,9 @@ enum CotabbyTestFixtures {
         languageInstruction: String? = nil,
         clipboardContext: String? = nil,
         visualContextSummary: String? = nil,
-        isMultiLineEnabled: Bool = false
+        personalizationContext: PersonalizationPromptContext? = nil,
+        isMultiLineEnabled: Bool = false,
+        requestID: String = "req_test"
     ) -> SuggestionRequest {
         let resolvedPrecedingText = precedingText ?? prefixText
         let context = focusedInputContext(
@@ -153,7 +155,9 @@ enum CotabbyTestFixtures {
             languageInstruction: languageInstruction,
             clipboardContext: clipboardContext,
             visualContextSummary: visualContextSummary,
-            isMultiLineEnabled: isMultiLineEnabled
+            personalizationContext: personalizationContext,
+            isMultiLineEnabled: isMultiLineEnabled,
+            requestID: requestID
         )
     }
 

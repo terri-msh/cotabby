@@ -13,11 +13,13 @@ final class SuggestionEngineRouter {
     private let openAICompatibleEngine: any SuggestionGenerating
     private let performanceMetricsStore: PerformanceMetricsStore
     private let qualityMetricsStore: SuggestionQualityMetricsStore
+    private let personalizationAnalyticsStore: PersonalizationAnalyticsStore?
     /// Closure that returns the currently selected llama model filename (e.g. `Qwen3-0.6B-Q8_0.gguf`).
     /// A closure instead of a direct `LlamaRuntimeManager` reference keeps the router from depending
     /// on the concrete runtime type — useful for tests that want to fake the model label.
     private let llamaModelNameProvider: @MainActor () -> String?
     private let endpointModelNameProvider: @MainActor () -> String?
+    private let personalizationProfileEntryCountProvider: @MainActor () -> Int
 
     init(
         suggestionSettings: SuggestionSettingsModel,
@@ -26,6 +28,8 @@ final class SuggestionEngineRouter {
         performanceMetricsStore: PerformanceMetricsStore,
         qualityMetricsStore: SuggestionQualityMetricsStore,
         llamaModelNameProvider: @escaping @MainActor () -> String?,
+        personalizationAnalyticsStore: PersonalizationAnalyticsStore? = nil,
+        personalizationProfileEntryCountProvider: @escaping @MainActor () -> Int = { 0 },
         openAICompatibleEngine: (any SuggestionGenerating)? = nil,
         endpointModelNameProvider: @escaping @MainActor () -> String? = { nil }
     ) {
@@ -37,7 +41,9 @@ final class SuggestionEngineRouter {
         )
         self.performanceMetricsStore = performanceMetricsStore
         self.qualityMetricsStore = qualityMetricsStore
+        self.personalizationAnalyticsStore = personalizationAnalyticsStore
         self.llamaModelNameProvider = llamaModelNameProvider
+        self.personalizationProfileEntryCountProvider = personalizationProfileEntryCountProvider
         self.endpointModelNameProvider = endpointModelNameProvider
     }
 
@@ -53,9 +59,21 @@ final class SuggestionEngineRouter {
             "request_id": .string(request.requestID),
             "engine": .string(engineMetadataLabel(for: suggestionSettings.selectedEngine))
         ]
-        switch suggestionSettings.selectedEngine {
+        let engineLabel = engineMetadataLabel(for: suggestionSettings.selectedEngine)
+        personalizationAnalyticsStore?.recordRequest(
+            request,
+            engine: engineLabel,
+            profileEntryCount: personalizationProfileEntryCountProvider()
+        )
+        do {
+            switch suggestionSettings.selectedEngine {
         case .appleIntelligence:
             CotabbyLogger.suggestion.debug("Routing to Apple Intelligence engine", metadata: metadata)
+            personalizationAnalyticsStore?.recordEngineResolution(
+                requestID: request.requestID,
+                actualEngine: "apple_intelligence",
+                modelIdentifier: "Apple Intelligence"
+            )
             do {
                 let result = try await foundationModelEngine.generateSuggestion(for: request, onPartial: onPartial)
                 recordPerformanceMetric(modelName: "Apple Intelligence", latency: result.latency)
@@ -77,16 +95,41 @@ final class SuggestionEngineRouter {
             }
         case .llamaOpenSource:
             CotabbyLogger.suggestion.debug("Routing to open-source llama engine", metadata: metadata)
+            let modelName = llamaModelNameProvider() ?? "Llama"
+            personalizationAnalyticsStore?.recordEngineResolution(
+                requestID: request.requestID,
+                actualEngine: "llama",
+                modelIdentifier: modelName
+            )
             let result = try await llamaEngine.generateSuggestion(for: request, onPartial: onPartial)
-            recordPerformanceMetric(modelName: llamaModelNameProvider() ?? "Llama", latency: result.latency)
+            recordPerformanceMetric(modelName: modelName, latency: result.latency)
             recordQualityOutcome(result)
             return result
         case .openAICompatible:
             CotabbyLogger.suggestion.debug("Routing to OpenAI-compatible endpoint", metadata: metadata)
+            let modelName = endpointModelNameProvider() ?? "Local Endpoint"
+            personalizationAnalyticsStore?.recordEngineResolution(
+                requestID: request.requestID,
+                actualEngine: "openai_compatible",
+                modelIdentifier: modelName
+            )
             let result = try await openAICompatibleEngine.generateSuggestion(for: request, onPartial: onPartial)
-            recordPerformanceMetric(modelName: endpointModelNameProvider() ?? "Local Endpoint", latency: result.latency)
+            recordPerformanceMetric(modelName: modelName, latency: result.latency)
             recordQualityOutcome(result)
             return result
+            }
+        } catch {
+            let category: String
+            if error is CancellationError || Self.isCancellation(error) {
+                category = "cancelled"
+            } else {
+                category = String(describing: type(of: error))
+            }
+            personalizationAnalyticsStore?.recordFailure(
+                requestID: request.requestID,
+                category: category
+            )
+            throw error
         }
     }
 
@@ -97,6 +140,7 @@ final class SuggestionEngineRouter {
     /// coordinator, the only layer that knows them.
     private func recordQualityOutcome(_ result: SuggestionResult) {
         qualityMetricsStore.recordGenerated()
+        personalizationAnalyticsStore?.recordGeneration(result)
         if let reason = result.suppressionReason {
             qualityMetricsStore.recordSuppressed(reason: reason)
         }
@@ -121,6 +165,12 @@ final class SuggestionEngineRouter {
         case .openAICompatible:
             return "openai_compatible"
         }
+    }
+
+    private static func isCancellation(_ error: Error) -> Bool {
+        guard let clientError = error as? SuggestionClientError else { return false }
+        if case .cancelled = clientError { return true }
+        return false
     }
 
     /// Clears backend-local continuation state when the coordinator knows the editing context is
@@ -155,8 +205,15 @@ final class SuggestionEngineRouter {
         onPartial: (@MainActor (SuggestionResult) -> Void)? = nil
     ) async throws -> SuggestionResult {
         do {
+            let modelName = llamaModelNameProvider() ?? "Llama"
+            personalizationAnalyticsStore?.recordEngineResolution(
+                requestID: request.requestID,
+                actualEngine: "llama",
+                modelIdentifier: modelName,
+                fallbackReason: "unsupported_language_or_locale"
+            )
             let result = try await llamaEngine.generateSuggestion(for: request, onPartial: onPartial)
-            recordPerformanceMetric(modelName: llamaModelNameProvider() ?? "Llama", latency: result.latency)
+            recordPerformanceMetric(modelName: modelName, latency: result.latency)
             recordQualityOutcome(result)
             return result
         } catch SuggestionClientError.cancelled {

@@ -21,6 +21,8 @@ final class CotabbyAppEnvironment {
     let appUpdateManager: AppUpdateManager
     let permissionGuidanceController: PermissionGuidanceController
     let suggestionSettings: SuggestionSettingsModel
+    let personalizationSettings: PersonalizationSettingsModel
+    let personalizationService: PersonalizationService
     let openAICompatibleConnectionModel: OpenAICompatibleConnectionModel
     let foundationModelAvailabilityService: FoundationModelAvailabilityService
     let powerSourceMonitor: PowerSourceMonitor
@@ -38,6 +40,7 @@ final class CotabbyAppEnvironment {
     let huggingFaceSearchService: HuggingFaceSearchService
     let performanceMetricsStore: PerformanceMetricsStore
     let qualityMetricsStore: SuggestionQualityMetricsStore
+    let personalizationAnalyticsStore: PersonalizationAnalyticsStore
     let settingsCoordinator: SettingsCoordinator
     let activationIndicatorController: ActivationIndicatorController
     let focusDebugOverlayController: FocusDebugOverlayController?
@@ -59,6 +62,11 @@ final class CotabbyAppEnvironment {
             configuration: configuration,
             endpointCredentialStore: endpointCredentialStore
         )
+        let personalizationSettings = PersonalizationSettingsModel()
+        let personalizationService = PersonalizationService(settings: personalizationSettings)
+        personalizationService.setProfileUpdateHandler { [weak runtimeManager] corpus, strength in
+            runtimeManager?.configurePersonalization(corpus: corpus, strength: strength)
+        }
         let openAICompatibleClient = OpenAICompatibleAPIClient()
         let openAICompatibleConnectionModel = OpenAICompatibleConnectionModel(
             client: openAICompatibleClient
@@ -141,6 +149,7 @@ final class CotabbyAppEnvironment {
         // Always-on quality counters (generated / shown / suppressed-by-reason / accepted).
         // Counters only, no content, so unlike latency tracking there is no opt-in gate.
         let qualityMetricsStore = SuggestionQualityMetricsStore()
+        let personalizationAnalyticsStore = PersonalizationAnalyticsStore()
         // Live CPU/RAM graph backing for the Performance pane. Holds no state until the pane asks it
         // to start sampling, so constructing it eagerly here costs nothing.
         let systemMetricsStore = SystemMetricsStore()
@@ -189,6 +198,10 @@ final class CotabbyAppEnvironment {
             llamaModelNameProvider: { [weak runtimeManager] in
                 runtimeManager?.currentModelFilename
             },
+            personalizationAnalyticsStore: personalizationAnalyticsStore,
+            personalizationProfileEntryCountProvider: { [weak runtimeManager] in
+                runtimeManager?.personalizationProfileEntryCount ?? 0
+            },
             openAICompatibleEngine: OpenAICompatibleSuggestionEngine(
                 client: openAICompatibleClient,
                 configurationProvider: { [weak suggestionSettings] in
@@ -215,6 +228,9 @@ final class CotabbyAppEnvironment {
             permissionManager: permissionManager,
             permissionGuidanceController: permissionGuidanceController,
             suggestionSettings: suggestionSettings,
+            personalizationSettings: personalizationSettings,
+            personalizationService: personalizationService,
+            personalizationAnalyticsStore: personalizationAnalyticsStore,
             openAICompatibleConnectionModel: openAICompatibleConnectionModel,
             foundationModelAvailabilityService: foundationModelAvailabilityService,
             runtimeModel: runtimeModel,
@@ -260,7 +276,9 @@ final class CotabbyAppEnvironment {
             spellChecker: spellChecker,
             symSpellCorrector: symSpellCorrector,
             spellingLanguageResolver: SpellingLanguageResolver(),
-            qualityMetricsStore: qualityMetricsStore
+            qualityMetricsStore: qualityMetricsStore,
+            personalizationService: personalizationService,
+            personalizationAnalyticsStore: personalizationAnalyticsStore
         )
 
         // The emoji picker is a sibling to the suggestion coordinator. It reuses the input monitor,
@@ -312,6 +330,8 @@ final class CotabbyAppEnvironment {
         self.appUpdateManager = appUpdateManager
         self.permissionGuidanceController = permissionGuidanceController
         self.suggestionSettings = suggestionSettings
+        self.personalizationSettings = personalizationSettings
+        self.personalizationService = personalizationService
         self.openAICompatibleConnectionModel = openAICompatibleConnectionModel
         self.foundationModelAvailabilityService = foundationModelAvailabilityService
         self.powerSourceMonitor = powerSourceMonitor
@@ -326,6 +346,7 @@ final class CotabbyAppEnvironment {
         self.huggingFaceSearchService = huggingFaceSearchService
         self.performanceMetricsStore = performanceMetricsStore
         self.qualityMetricsStore = qualityMetricsStore
+        self.personalizationAnalyticsStore = personalizationAnalyticsStore
         self.settingsCoordinator = settingsCoordinator
         self.activationIndicatorController = activationIndicatorController
         self.focusDebugOverlayController = FocusDebugOverlayController.isEnabled

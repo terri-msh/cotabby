@@ -49,6 +49,15 @@ enum SettingsItem: String, CaseIterable, Identifiable {
     case offerTypoCorrections
     case spellingDictionaries
     case automaticallyFixTypos
+    // Personalization
+    case learnFromWriting
+    case personalizationStrength
+    case crossAppExamples
+    case storeUnacceptedWriting
+    case personalizationInstructions
+    case perAppInstructions
+    case personalizationData
+    case personalizationDiagnostics
     // Context
     case extendedContext
     case contextLivePreview
@@ -108,13 +117,13 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .addSpaceAfterAccept: return "Add Space After Accepting"
         case .inlineMacros: return "Inline Macros"
         case .onboarding: return "Onboarding"
-        case .resetAllSettings: return "Reset All Settings"
+        case .resetAllSettings: return "Reset Autocomplete Settings"
         case .suggestionDisplay: return "Suggestion Display"
         case .streamWhileGenerating: return "Stream Suggestions While Generating"
         case .fadeInSuggestions: return "Fade In Suggestions"
         case .showFieldIndicator: return "Show Field Indicator"
         case .showWordCount: return "Show Word Count in Menu Bar"
-        case .showMenuBarIcon: return "Show Cotabby in Menu Bar"
+        case .showMenuBarIcon: return "Show Cotabbist in Menu Bar"
         case .showKeyHint: return "Show Accept-Key Hint"
         case .ghostTextColor: return "Ghost Text Color"
         case .ghostTextOpacity: return "Ghost Text Opacity"
@@ -131,6 +140,14 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .offerTypoCorrections: return "Offer Corrections on Typo"
         case .spellingDictionaries: return "Spelling Dictionaries"
         case .automaticallyFixTypos: return "Automatically Fix Typos"
+        case .learnFromWriting: return "Learn From My Writing"
+        case .personalizationStrength: return "Personalization Strength"
+        case .crossAppExamples: return "Cross-app Writing Examples"
+        case .storeUnacceptedWriting: return "Learn Without an Accepted Suggestion"
+        case .personalizationInstructions: return "Writing Instructions"
+        case .perAppInstructions: return "Per-app Instructions"
+        case .personalizationData: return "Personalization Data"
+        case .personalizationDiagnostics: return "Personalization Diagnostics"
         case .extendedContext: return "Extended Context"
         case .contextLivePreview: return "Live Preview"
         case .engine: return "Engine"
@@ -152,7 +169,7 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .acceptanceMode: return "Acceptance Mode"
         case .acceptWord: return "Accept Word"
         case .acceptEntireSuggestion: return "Accept Entire Suggestion"
-        case .toggleTabby: return "Toggle Cotabby"
+        case .toggleTabby: return "Toggle Cotabbist"
         case .disabledApps: return "Disabled Apps"
         case .suggestInIntegratedTerminals: return "Suggest in Integrated Terminals"
         case .accessibility: return "Accessibility"
@@ -163,7 +180,7 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .resourceUsage: return "Live Resource Usage"
         case .recentRequests: return "Recent Requests"
         case .checkForUpdates: return "Check for Updates"
-        case .support: return "Support Cotabby"
+        case .support: return "Support upstream Cotabby"
         case .githubRepository: return "GitHub Repository"
         case .wiki: return "Wiki & Contributor Guide"
         case .acknowledgements: return "Acknowledgements"
@@ -206,6 +223,14 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .offerTypoCorrections: return "checkmark.bubble"
         case .spellingDictionaries: return "character.book.closed"
         case .automaticallyFixTypos: return "checkmark.circle"
+        case .learnFromWriting: return "brain.head.profile"
+        case .personalizationStrength: return "slider.horizontal.3"
+        case .crossAppExamples: return "square.stack.3d.up"
+        case .storeUnacceptedWriting: return "text.badge.plus"
+        case .personalizationInstructions: return "text.bubble"
+        case .perAppInstructions: return "app.badge"
+        case .personalizationData: return "lock.doc"
+        case .personalizationDiagnostics: return "chart.xyaxis.line"
         case .extendedContext: return "doc.text"
         case .contextLivePreview: return "text.cursor"
         case .engine: return "cpu"
@@ -260,6 +285,10 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .length, .acceptPunctuation, .addSpaceAfterAccept, .name, .languages, .customRules,
              .hideSuggestionsOnTypo, .offerTypoCorrections, .spellingDictionaries, .automaticallyFixTypos:
             return .writing
+        case .learnFromWriting, .personalizationStrength, .crossAppExamples,
+             .storeUnacceptedWriting, .personalizationInstructions, .perAppInstructions,
+             .personalizationData, .personalizationDiagnostics:
+            return .personalization
         case .extendedContext, .contextLivePreview:
             return .context
         case .engine, .appleIntelligenceAvailability, .modelStatus, .selectedModel,
@@ -285,9 +314,9 @@ enum SettingsItem: String, CaseIterable, Identifiable {
     /// phrasing the title doesn't carry ("looks too big", "on every keystroke").
     var summary: String {
         switch self {
-        case .enableGlobally: return "Turn Cotabby on or off everywhere without quitting."
+        case .enableGlobally: return "Turn Cotabbist on or off everywhere without quitting."
         case .fastMode: return "Skip screenshot context for faster suggestions."
-        case .openAtLogin: return "Start Cotabby automatically when you log in."
+        case .openAtLogin: return "Start Cotabbist automatically when you log in."
         case .includeClipboardContext: return "Let suggestions reference what you last copied."
         case .includeAppContext: return "Tell the model which app and window you are typing in."
         case .allowMultiLine: return "Allow continuations that span more than one line."
@@ -295,13 +324,13 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .addSpaceAfterAccept: return "Add a space when an accept finishes a word."
         case .inlineMacros: return "Type / for dates, math, units, currency, and randoms."
         case .onboarding: return "Replay the first-run setup walkthrough."
-        case .resetAllSettings: return "Restore every Cotabby setting to its original default."
+        case .resetAllSettings: return "Restore autocomplete behavior and appearance defaults."
         case .suggestionDisplay: return "Inline ghost text, popup card, or automatic per app."
         case .streamWhileGenerating: return "Reveal ghost text token by token as the model writes."
         case .fadeInSuggestions: return "Fade new suggestions in smoothly instead of all at once."
         case .showFieldIndicator: return "Show a small icon when a field is ready for suggestions."
         case .showWordCount: return "Count accepted words next to the menu bar icon."
-        case .showMenuBarIcon: return "Hide menu bar clutter while Cotabby keeps running."
+        case .showMenuBarIcon: return "Hide menu bar clutter while Cotabbist keeps running."
         case .showKeyHint: return "Show the accept-key badge beside the ghost text."
         case .ghostTextColor: return "Pick the color of the inline suggestion."
         case .ghostTextOpacity: return "How faint the suggestion looks before you accept it."
@@ -310,14 +339,22 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .emojiSkinTone: return "Prefer a skin tone in emoji suggestions."
         case .emojiPeopleStyle: return "Person, man, or woman variants when available."
         case .emojiHistory: return "Clear recently and frequently used emoji."
-        case .length: return "How many words Cotabby aims for per suggestion."
-        case .name: return "What Cotabby should call you."
+        case .length: return "How many words Cotabbist aims for per suggestion."
+        case .name: return "What Cotabbist should call you."
         case .languages: return "Languages suggestions should be written in."
         case .customRules: return "Your own style rules passed to the model."
         case .hideSuggestionsOnTypo: return "Pause completions while a word looks misspelled."
         case .offerTypoCorrections: return "Offer a green replacement for the misspelled word."
         case .spellingDictionaries: return "Dictionaries used to detect typos."
         case .automaticallyFixTypos: return "Replace a misspelled word right after you press Space."
+        case .learnFromWriting: return "Opt in to encrypted local writing history and style learning."
+        case .personalizationStrength: return "How strongly learned token patterns influence local sampling."
+        case .crossAppExamples: return "Use one recent writing example from another application."
+        case .storeUnacceptedWriting: return "Learn from actual writing even when no suggestion was accepted."
+        case .personalizationInstructions: return "Preferences applied to every personalized completion."
+        case .perAppInstructions: return "Different writing preferences for individual applications."
+        case .personalizationData: return "Stored encrypted sessions, profile status, and secure erase."
+        case .personalizationDiagnostics: return "Content-free routing, generation, display, and acceptance evidence."
         case .extendedContext: return "A glossary or notes sent with every suggestion."
         case .contextLivePreview: return "A real field that exercises the full pipeline."
         case .engine: return "Apple Intelligence, bundled Open Source, or a local endpoint."
@@ -334,13 +371,13 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .endpointBaseURL: return "Where the OpenAI-compatible server accepts /v1 requests."
         case .endpointAPIMode: return "Choose Completions or Chat Completions for this model."
         case .endpointAPIKey: return "Optional bearer token stored securely in Keychain."
-        case .endpointStatus: return "Whether Cotabby can reach the server and list its models."
+        case .endpointStatus: return "Whether Cotabbist can reach the server and list its models."
         case .endpointModel: return "The model identifier sent to the configured endpoint."
         case .acceptanceMode: return "Whether the accept key takes a word or a phrase."
         case .acceptWord: return "The key that inserts the next word."
         case .acceptEntireSuggestion: return "The key that inserts the whole suggestion."
-        case .toggleTabby: return "A global hotkey that turns Cotabby on or off."
-        case .disabledApps: return "Apps where Cotabby never autocompletes."
+        case .toggleTabby: return "A global hotkey that turns Cotabbist on or off."
+        case .disabledApps: return "Apps where Cotabbist never autocompletes."
         case .suggestInIntegratedTerminals: return "Ghost text in VS Code and Cursor terminals."
         case .accessibility: return "Required to read the focused field and caret."
         case .inputMonitoring: return "Required to see keystrokes and the accept key."
@@ -349,12 +386,12 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .suggestionQualityStats: return "Shown, accepted, and withheld counters."
         case .resourceUsage: return "Live CPU and memory graphs for the app."
         case .recentRequests: return "Latency log of the most recent generations."
-        case .checkForUpdates: return "See if a newer Cotabby is available."
-        case .support: return "Tip the two students who build Cotabby."
+        case .checkForUpdates: return "Automatic updates are disabled for this fork."
+        case .support: return "Support the maintainers of upstream Cotabby."
         case .githubRepository: return "Browse the source code and issues."
         case .wiki: return "Documentation and the contributor guide."
-        case .acknowledgements: return "Third-party packages Cotabby ships with."
-        case .uninstall: return "Remove Cotabby and its data from this Mac."
+        case .acknowledgements: return "Third-party packages Cotabbist ships with."
+        case .uninstall: return "Remove Cotabbist and its data from this Mac."
         }
     }
 
@@ -465,6 +502,30 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .automaticallyFixTypos:
             return ["typo", "automatic", "automatically", "autocorrect", "fix", "spelling",
                     "replace", "space", "instant", "without accepting"]
+        case .learnFromWriting:
+            return ["personalization", "learn", "writing", "history", "opt in", "privacy",
+                    "local", "encrypted", "sqlcipher", "style", "memory"]
+        case .personalizationStrength:
+            return ["strength", "bias", "ranking", "ngram", "n-gram", "tokens", "sampling",
+                    "subtle", "strong", "maximum", "personalization"]
+        case .crossAppExamples:
+            return ["cross app", "examples", "history", "recent", "other apps", "retrieval",
+                    "personalization"]
+        case .storeUnacceptedWriting:
+            return ["unaccepted", "rejected", "manual", "actual writing", "learn", "history",
+                    "suggestion", "personalization"]
+        case .personalizationInstructions:
+            return ["instructions", "preferences", "style", "global", "prompt", "writing",
+                    "personalization"]
+        case .perAppInstructions:
+            return ["per app", "application", "bundle identifier", "instructions", "style",
+                    "slack", "mail", "personalization"]
+        case .personalizationData:
+            return ["data", "database", "encrypted", "keychain", "erase", "delete", "retention",
+                    "history", "sessions", "profile", "privacy"]
+        case .personalizationDiagnostics:
+            return ["analytics", "diagnostics", "quality", "export", "json", "acceptance",
+                    "latency", "suppression", "ngram", "debug"]
         case .extendedContext:
             return ["context", "glossary", "reference", "notes", "jargon", "instructions",
                     "memory", "background", "system prompt", "vocabulary"]

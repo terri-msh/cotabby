@@ -44,6 +44,7 @@ final class SuggestionCoordinator: ObservableObject {
     let clipboardContextProvider: any ClipboardContextProviding
     let clipboardRelevanceFilter: any ClipboardRelevanceFiltering
     let visualContextCoordinator: any VisualContextCoordinating
+    let personalizationService: PersonalizationService?
     let interactionState: SuggestionInteractionState
     let workController: SuggestionWorkController
     let configuration: SuggestionConfiguration
@@ -57,6 +58,7 @@ final class SuggestionCoordinator: ObservableObject {
     /// Always-on quality counters (shown / suppressed / accepted). The router counts generation
     /// outcomes; the coordinator owns the display-time and acceptance events only it can see.
     let qualityMetricsStore: SuggestionQualityMetricsStore
+    let personalizationAnalyticsStore: PersonalizationAnalyticsStore?
     /// Frequency-ranked correction source (SymSpell). Used first for the correction word, with
     /// `spellChecker` as the fallback while its index is still loading or when it has no suggestion.
     let symSpellCorrector: SymSpellCorrector
@@ -137,6 +139,7 @@ final class SuggestionCoordinator: ObservableObject {
     /// publishes the insert, the Chromium AX-publish race that otherwise loops accept/regenerate/
     /// accept on the last word. See `SuggestionSessionReconciler.isStaleAcceptanceEcho`.
     var lastAcceptedTail: AcceptedSuggestionTail?
+    var activeSuggestionAnalyticsRequestID: String?
 
     /// Wall-clock moment of the most recent committed acceptance. The stability gate uses its age
     /// to scope the backward-drift hold: only geometry read shortly after our own insert can be
@@ -189,6 +192,8 @@ final class SuggestionCoordinator: ObservableObject {
         symSpellCorrector: SymSpellCorrector,
         spellingLanguageResolver: SpellingLanguageResolver = SpellingLanguageResolver(),
         qualityMetricsStore: SuggestionQualityMetricsStore,
+        personalizationService: PersonalizationService? = nil,
+        personalizationAnalyticsStore: PersonalizationAnalyticsStore? = nil,
         userDefaults: UserDefaults = .standard
     ) {
         let storedTotalTabAcceptedWordCount = userDefaults.integer(
@@ -211,6 +216,8 @@ final class SuggestionCoordinator: ObservableObject {
         self.symSpellCorrector = symSpellCorrector
         self.spellingLanguageResolver = spellingLanguageResolver
         self.qualityMetricsStore = qualityMetricsStore
+        self.personalizationService = personalizationService
+        self.personalizationAnalyticsStore = personalizationAnalyticsStore
         self.userDefaults = userDefaults
         settingsSnapshot = suggestionSettings.snapshot
         // These collaborators isolate "how overlay/logging works" from "when the coordinator

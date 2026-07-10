@@ -228,6 +228,7 @@ struct FocusedInputContext: Equatable, Sendable {
     let observedContentEdges: ObservedContentEdges?
     let precedingText: String
     let trailingText: String
+    let selectedText: String
     let selection: NSRange
     let isSecure: Bool
     /// Whether the field's text is rendered by a web engine (see `WebContentFieldDetector`),
@@ -240,6 +241,10 @@ struct FocusedInputContext: Equatable, Sendable {
     /// can condition the prompt on what the user is writing in (see `SurfaceContextComposer`).
     let windowTitle: String?
     let fieldPlaceholder: String?
+    let fieldDescription: String?
+    let fieldTitle: String?
+    let fieldHelp: String?
+    let fieldLanguage: String?
     let focusedURLString: String?
     let isIntegratedTerminal: Bool
     /// Carries the immutable focus-observation identity across debounce/generation boundaries.
@@ -263,12 +268,17 @@ struct FocusedInputContext: Equatable, Sendable {
         observedContentEdges = snapshot.observedContentEdges
         precedingText = snapshot.precedingText
         trailingText = snapshot.trailingText
+        selectedText = snapshot.selectedText
         selection = snapshot.selection
         isSecure = snapshot.isSecure
         isWebContentField = snapshot.isWebContentField
         resolvedFieldStyle = snapshot.resolvedFieldStyle
         windowTitle = snapshot.windowTitle
         fieldPlaceholder = snapshot.fieldPlaceholder
+        fieldDescription = snapshot.fieldDescription
+        fieldTitle = snapshot.fieldTitle
+        fieldHelp = snapshot.fieldHelp
+        fieldLanguage = snapshot.fieldLanguage
         focusedURLString = snapshot.focusedURLString
         isIntegratedTerminal = snapshot.isIntegratedTerminal
         focusChangeSequence = snapshot.focusChangeSequence
@@ -311,6 +321,7 @@ struct FocusedInputContext: Equatable, Sendable {
             String(selection.location),
             String(selection.length),
             precedingText,
+            selectedText,
             trailingText,
             isSecure ? "secure" : "plain"
         ].joined(separator: "::")
@@ -386,6 +397,10 @@ struct SuggestionRequest: Equatable, Sendable {
     /// prompt has already folded it in; this field exists so the Foundation Models renderer can
     /// state the same sanitized facts in its own prompt shape.
     let surfaceContext: SurfaceContext?
+    /// Optional, explicitly enabled local personalization context. Keeping this as a value on the
+    /// request lets every backend render the same instructions and writing examples without giving
+    /// prompt code access to persistence or mutable settings.
+    let personalizationContext: PersonalizationPromptContext?
     /// When enabled, the normalizer keeps multiple lines instead of truncating to the first line.
     let isMultiLineEnabled: Bool
     /// Correlation ID stamped onto every log line touching this request — coordinator state
@@ -415,6 +430,7 @@ struct SuggestionRequest: Equatable, Sendable {
         clipboardContext: String?,
         visualContextSummary: String?,
         surfaceContext: SurfaceContext? = nil,
+        personalizationContext: PersonalizationPromptContext? = nil,
         isMultiLineEnabled: Bool,
         requestID: String = "req_unknown"
     ) {
@@ -438,6 +454,7 @@ struct SuggestionRequest: Equatable, Sendable {
         self.clipboardContext = clipboardContext
         self.visualContextSummary = visualContextSummary
         self.surfaceContext = surfaceContext
+        self.personalizationContext = personalizationContext
         self.isMultiLineEnabled = isMultiLineEnabled
         self.requestID = requestID
     }
@@ -454,19 +471,31 @@ struct SuggestionResult: Equatable, Sendable {
     /// type, and so engine-specific reasons can ride along without enum churn. The explicit
     /// initializer default keeps existing call sites compiling unchanged.
     let suppressionReason: String?
+    let requestID: String
+    let averageLogprob: Double?
+    let stopReason: String?
+    let personalizationDiagnostics: PersonalizationGenerationDiagnostics?
 
     init(
         generation: UInt64,
         rawText: String,
         text: String,
         latency: TimeInterval,
-        suppressionReason: String? = nil
+        suppressionReason: String? = nil,
+        requestID: String = "req_unknown",
+        averageLogprob: Double? = nil,
+        stopReason: String? = nil,
+        personalizationDiagnostics: PersonalizationGenerationDiagnostics? = nil
     ) {
         self.generation = generation
         self.rawText = rawText
         self.text = text
         self.latency = latency
         self.suppressionReason = suppressionReason
+        self.requestID = requestID
+        self.averageLogprob = averageLogprob
+        self.stopReason = stopReason
+        self.personalizationDiagnostics = personalizationDiagnostics
     }
 }
 
@@ -594,7 +623,7 @@ enum SuggestionDebugState: Equatable {
         case .generating:
             return "Requesting a completion from the active suggestion backend."
         case .ready:
-            return "Ready means Cotabby has buffered a non-empty normalized completion for this field and can render it as ghost text."
+            return "Ready means Cotabbist has buffered a non-empty normalized completion for this field and can render it as ghost text."
         }
     }
 }

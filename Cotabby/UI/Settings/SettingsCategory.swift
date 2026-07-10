@@ -16,6 +16,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
     case appearance
     case emoji
     case writing
+    case personalization
     case context
     case engineAndModel
     case shortcuts
@@ -33,6 +34,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         case .appearance: return "Appearance"
         case .emoji: return "Emoji"
         case .writing: return "Writing"
+        case .personalization: return "Personalization"
         case .context: return "Context"
         case .engineAndModel: return "Engine & Model"
         case .shortcuts: return "Shortcuts"
@@ -51,6 +53,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         case .appearance: return "paintbrush.fill"
         case .emoji: return "face.smiling"
         case .writing: return "square.and.pencil"
+        case .personalization: return "person.crop.circle.badge.checkmark"
         case .context: return "doc.text"
         case .engineAndModel: return "cpu.fill"
         case .shortcuts: return "keyboard.fill"
@@ -71,6 +74,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         case .appearance: return .purple
         case .emoji: return .yellow
         case .writing: return .indigo
+        case .personalization: return .green
         case .context: return .teal
         case .engineAndModel: return .orange
         case .shortcuts: return .pink
@@ -89,10 +93,11 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         case .appearance: return "Ghost text style and display"
         case .emoji: return "The inline emoji picker"
         case .writing: return "Length, profile, and corrections"
+        case .personalization: return "Learn your wording locally"
         case .context: return "What the model can reference"
         case .engineAndModel: return "Choose the engine and models"
         case .shortcuts: return "Keys that accept suggestions"
-        case .apps: return "Where Cotabby stays quiet"
+        case .apps: return "Where Cotabbist stays quiet"
         case .permissions: return "System access and privacy"
         case .performance: return "Latency, quality, and resources"
         case .about: return "Version, support, and licenses"
@@ -106,7 +111,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
     static let sidebarGroups: [[SettingsCategory]] = [
         [.home],
         [.general, .appearance, .emoji],
-        [.writing, .context, .engineAndModel],
+        [.writing, .personalization, .context, .engineAndModel],
         [.shortcuts, .apps, .permissions],
         [.performance, .about]
     ]

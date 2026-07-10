@@ -84,6 +84,8 @@ extension SuggestionCoordinator {
             return
         }
 
+        personalizationService?.observe(snapshot: focusedContext)
+
         // Start capturing visual context for newly focused input. Gated like the focus-change path
         // (and skipped in fast mode) so this entry point never kicks off screenshot/OCR work that the
         // earlier `shouldCaptureVisualContext` check already declined.
@@ -145,10 +147,12 @@ extension SuggestionCoordinator {
             // null the freshly primed session out from under us.
             await self.awaitCachedGenerationContextResetIfNeeded()
             let prewarmContext = FocusedInputContext(snapshot: rawContext, generation: 0)
+            let personalizationContext = self.personalizationService?.promptContext(for: prewarmContext)
             let request = SuggestionRequestFactory.buildRequest(
                 context: prewarmContext,
                 settings: settings,
-                configuration: configuration
+                configuration: configuration,
+                personalizationContext: personalizationContext
             ).request
             await suggestionEngine.prewarm(for: request)
         }
@@ -360,7 +364,7 @@ extension SuggestionCoordinator {
             "suppressed-synthetic-input",
             workID: currentWorkID,
             generation: latestGenerationNumber,
-            message: "Ignored Cotabby's own synthetic key event."
+            message: "Ignored Cotabbist's own synthetic key event."
         )
     }
 

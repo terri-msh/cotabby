@@ -32,7 +32,7 @@ struct AboutPaneView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Cotabby")
+                Text("Cotabbist")
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
 
                 Text("Local macOS AI Autocomplete")
@@ -49,8 +49,9 @@ struct AboutPaneView: View {
             Button {
                 appUpdateManager.checkForUpdates()
             } label: {
-                Label("Check for Updates", systemImage: "arrow.triangle.2.circlepath")
+                Label("Updates unavailable", systemImage: "arrow.triangle.2.circlepath")
             }
+            .disabled(true)
         }
         .padding(.vertical, 4)
     }
@@ -64,13 +65,13 @@ struct AboutPaneView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(
-                    "Cotabby started from a simple belief: AI should run on your device, "
-                    + "respect your privacy, and remain open to everyone."
+                    "Cotabbist is an experimental personalization fork of the open-source Cotabby "
+                    + "project. Inference and learned writing history stay on this Mac."
                 )
 
                 Text(
-                    "We're building Cotabby in our spare time, one release at a time. "
-                    + "If Cotabby has helped you, your support helps us keep improving it."
+                    "The upstream application was created by Jacob Fu and contributors. "
+                    + "Supporting Cotabby helps sustain the foundation this fork builds on."
                 )
             }
             .foregroundStyle(.secondary)
@@ -78,7 +79,7 @@ struct AboutPaneView: View {
 
             if let supportURL = URL(string: "https://ko-fi.com/cotabby") {
                 Link(destination: supportURL) {
-                    Label("Support Cotabby", systemImage: "heart.fill")
+                    Label("Support upstream Cotabby", systemImage: "heart.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.blue)
@@ -90,7 +91,7 @@ struct AboutPaneView: View {
     /// search can scroll to and pulse individually.
     @ViewBuilder
     private var resourceRows: some View {
-        if let repoURL = URL(string: "https://github.com/FuJacob/Cotabby") {
+        if let repoURL = URL(string: "https://github.com/terri-msh/cotabby") {
             Link(destination: repoURL) {
                 Label("GitHub Repository", systemImage: "chevron.left.forwardslash.chevron.right")
             }
@@ -114,8 +115,10 @@ struct AboutPaneView: View {
     @ViewBuilder
     private var uninstallText: some View {
         Text(
-            "Remove Cotabby from Applications. To fully clean up app data, "
-            + "delete ~/Library/Application Support/Cotabby."
+            "Erase Personalization Data first so its Keychain key is removed, then remove "
+            + "Cotabbist from Applications. Local models and logs are under "
+            + "~/Library/Application Support/Cotabbist; encrypted history is under "
+            + "~/Library/Application Support/com.terrimsh.cotabbist."
         )
         .font(.caption)
         .foregroundStyle(.secondary)

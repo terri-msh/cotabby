@@ -103,6 +103,7 @@ extension SuggestionCoordinator {
         }
 
         let context = interactionState.materializeContext(from: rawContext)
+        personalizationService?.observe(context: context, screenshotText: nil)
         // A cached suggestion consistent with the live text re-shows instantly: no debounce paid,
         // no model run. Covers backspace rollback, type-through re-entry, and field return.
         if restoreSuggestionFromAnchorCache(context: context, workID: workID) {
@@ -114,12 +115,20 @@ extension SuggestionCoordinator {
             ? visualContextCoordinator.excerpt(for: context)
             : nil
         let clipboardContext = pinnedClipboardContext(rawContext: rawContext)
+        if let visualContextSummary {
+            personalizationService?.observe(
+                context: context,
+                screenshotText: visualContextSummary
+            )
+        }
+        let personalizationContext = personalizationService?.promptContext(for: context)
         let requestBuildResult = SuggestionRequestFactory.buildRequest(
             context: context,
             settings: settingsSnapshot,
             configuration: configuration,
             clipboardContext: clipboardContext,
-            visualContextSummary: visualContextSummary
+            visualContextSummary: visualContextSummary,
+            personalizationContext: personalizationContext
         )
         latestGenerationNumber = context.generation
         latestPromptPreview = requestBuildResult.promptPreview
@@ -234,12 +243,14 @@ extension SuggestionCoordinator {
         // the prompt head mid-session, breaking prompt-byte continuity with the ordinary cycle
         // (and the llama KV prefix reuse that depends on it).
         let clipboardContext = pinnedClipboardContext(rawContext: optimistic)
+        let personalizationContext = personalizationService?.promptContext(for: context)
         let requestBuildResult = SuggestionRequestFactory.buildRequest(
             context: context,
             settings: settingsSnapshot,
             configuration: configuration,
             clipboardContext: clipboardContext,
-            visualContextSummary: visualContextSummary
+            visualContextSummary: visualContextSummary,
+            personalizationContext: personalizationContext
         )
         latestGenerationNumber = context.generation
         latestPromptPreview = requestBuildResult.promptPreview
@@ -555,7 +566,7 @@ extension SuggestionCoordinator {
         focusModel.invalidateTransientCaretCaches()
         cancelPredictionWork()
         clearSuggestion(clearDiagnostics: false)
-        hideOverlay(reason: "Overlay hidden because Cotabby automatically fixed a typo.")
+        hideOverlay(reason: "Overlay hidden because Cotabbist automatically fixed a typo.")
         latestAcceptanceAction = "Automatically corrected \"\(typoWord)\" to \"\(correctedWord)\"."
         state = .idle
         logStage(
@@ -618,6 +629,10 @@ extension SuggestionCoordinator {
         if result.suppressionReason == nil {
             qualityMetricsStore.recordSuppressed(reason: "emptyUnattributed")
         }
+        personalizationAnalyticsStore?.recordSuppressed(
+            requestID: result.requestID,
+            reason: result.suppressionReason ?? "emptyUnattributed"
+        )
         logStage(
             "empty-result",
             workID: workID,
@@ -694,6 +709,10 @@ extension SuggestionCoordinator {
             // `shown` plus the suppression histogram; without this, every drop here silently
             // inflated the generated count against the others.
             qualityMetricsStore.recordSuppressed(reason: "discardedStaleContext")
+            personalizationAnalyticsStore?.recordSuppressed(
+                requestID: result.requestID,
+                reason: "discardedStaleContext"
+            )
             logStage(
                 "stale-drop",
                 workID: workID,
@@ -718,6 +737,10 @@ extension SuggestionCoordinator {
             hideOverlay(reason: "Overlay hidden because text is selected.")
             state = .idle
             qualityMetricsStore.recordSuppressed(reason: "discardedSelection")
+            personalizationAnalyticsStore?.recordSuppressed(
+                requestID: result.requestID,
+                reason: "discardedSelection"
+            )
             logStage(
                 "selected-text",
                 workID: workID,
@@ -743,6 +766,10 @@ extension SuggestionCoordinator {
             hideOverlay(reason: "Overlay hidden because the regeneration only echoed the just-accepted text before the host published it.")
             state = .idle
             qualityMetricsStore.recordSuppressed(reason: "discardedAcceptEcho")
+            personalizationAnalyticsStore?.recordSuppressed(
+                requestID: result.requestID,
+                reason: "discardedAcceptEcho"
+            )
             logStage(
                 "stale-accept-echo",
                 workID: workID,
@@ -767,6 +794,10 @@ extension SuggestionCoordinator {
             hideOverlay(reason: "Overlay hidden because the completion failed the seam guard.")
             state = .idle
             qualityMetricsStore.recordSuppressed(reason: Self.seamSuppressionReason(for: seamVerdict))
+            personalizationAnalyticsStore?.recordSuppressed(
+                requestID: result.requestID,
+                reason: Self.seamSuppressionReason(for: seamVerdict)
+            )
             logStage(
                 "seam-suppressed",
                 workID: workID,
@@ -783,6 +814,8 @@ extension SuggestionCoordinator {
         // One shown event per suggestion: this is the only place a fresh generation becomes
         // visible (re-presentations after partial accepts reuse the same session).
         qualityMetricsStore.recordShown()
+        personalizationAnalyticsStore?.recordShown(requestID: result.requestID)
+        activeSuggestionAnalyticsRequestID = result.requestID
         suggestionAnchorCache.record(
             identityKey: liveContext.focusedInputIdentityKey,
             precedingText: liveContext.precedingText,
@@ -1018,6 +1051,12 @@ extension SuggestionCoordinator {
         }
 
         CotabbyLogger.suggestion.debug("Predictions disabled: \(reason)")
+        if let activeSuggestionAnalyticsRequestID {
+            personalizationAnalyticsStore?.recordTerminal(
+                requestID: activeSuggestionAnalyticsRequestID,
+                reason: reason
+            )
+        }
         cancelPredictionWork()
         resetCachedGenerationContext()
         visualContextCoordinator.cancel(resetState: true)
@@ -1039,6 +1078,12 @@ extension SuggestionCoordinator {
             return
         }
 
+        if let activeSuggestionAnalyticsRequestID {
+            personalizationAnalyticsStore?.recordTerminal(
+                requestID: activeSuggestionAnalyticsRequestID,
+                reason: reason
+            )
+        }
         cancelPredictionWork()
         resetCachedGenerationContext()
         interactionState.resetAll()
@@ -1095,6 +1140,7 @@ extension SuggestionCoordinator {
         latestAcceptanceAction = nil
         latestLatencyMilliseconds = nil
         interactionState.clearSuggestion()
+        activeSuggestionAnalyticsRequestID = nil
 
         if clearDiagnostics {
             latestPromptPreview = nil

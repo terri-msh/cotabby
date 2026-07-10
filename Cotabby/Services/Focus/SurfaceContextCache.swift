@@ -6,8 +6,34 @@ struct CapturedSurfaceContext: Equatable {
     let windowTitle: String?
     let fieldPlaceholder: String?
     let urlString: String?
+    let fieldDescription: String?
+    let fieldTitle: String?
+    let fieldHelp: String?
+    let fieldLanguage: String?
 
-    static let empty = CapturedSurfaceContext(windowTitle: nil, fieldPlaceholder: nil, urlString: nil)
+    init(
+        windowTitle: String?,
+        fieldPlaceholder: String?,
+        urlString: String?,
+        fieldDescription: String? = nil,
+        fieldTitle: String? = nil,
+        fieldHelp: String? = nil,
+        fieldLanguage: String? = nil
+    ) {
+        self.windowTitle = windowTitle
+        self.fieldPlaceholder = fieldPlaceholder
+        self.urlString = urlString
+        self.fieldDescription = fieldDescription
+        self.fieldTitle = fieldTitle
+        self.fieldHelp = fieldHelp
+        self.fieldLanguage = fieldLanguage
+    }
+
+    static let empty = CapturedSurfaceContext(
+        windowTitle: nil,
+        fieldPlaceholder: nil,
+        urlString: nil
+    )
 }
 
 /// Caches the captured surface metadata per focused field session so the synchronous AX reads

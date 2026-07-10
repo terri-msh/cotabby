@@ -208,13 +208,29 @@ struct LlamaGenerationOptions: Equatable, Sendable {
 /// One generation's text plus the confidence signals the caller needs for suppression accounting.
 /// Returned instead of a bare string so a confidence-suppressed completion is attributed to the
 /// real reason rather than reading as "the model produced nothing".
-struct LlamaGenerationOutput: Equatable, Sendable {
+nonisolated struct LlamaGenerationOutput: Equatable, Sendable {
     let text: String
     /// Mean per-token log-probability of the generated tokens; nil when confidence gating was off
     /// (the engine skips the per-token logprob work entirely) or nothing was generated.
     let averageLogprob: Double?
     /// True when the completion was withheld because `averageLogprob` fell below the floor.
     let suppressedByLowConfidence: Bool
+    let stopReason: String
+    let personalizationDiagnostics: PersonalizationGenerationDiagnostics?
+
+    init(
+        text: String,
+        averageLogprob: Double?,
+        suppressedByLowConfidence: Bool,
+        stopReason: String = "unknown",
+        personalizationDiagnostics: PersonalizationGenerationDiagnostics? = nil
+    ) {
+        self.text = text
+        self.averageLogprob = averageLogprob
+        self.suppressedByLowConfidence = suppressedByLowConfidence
+        self.stopReason = stopReason
+        self.personalizationDiagnostics = personalizationDiagnostics
+    }
 
     static func text(_ text: String) -> LlamaGenerationOutput {
         LlamaGenerationOutput(text: text, averageLogprob: nil, suppressedByLowConfidence: false)

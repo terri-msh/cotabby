@@ -46,6 +46,13 @@ enum FoundationModelPromptRenderer {
             lines.append(languageInstruction)
         }
 
+        if let personalization = request.personalizationContext,
+           !personalization.instructions.isEmpty {
+            lines.append("Personal writing preferences:")
+            lines.append(contentsOf: personalization.instructions.map { "- \($0)" })
+            lines.append("Use these preferences only when they fit the continuation naturally.")
+        }
+
         // We intentionally do NOT inject the user's name here. On the chat-tuned system model a
         // stated name is the single biggest trigger for breaking character ("Jacob, how are
         // you"). The llama backend personalizes via `BaseCompletionPromptRenderer`; Apple's model
@@ -145,6 +152,16 @@ enum FoundationModelPromptRenderer {
             sections.append("")
             sections.append("User's clipboard:")
             sections.append(clipboardContext)
+        }
+
+        if let personalization = request.personalizationContext,
+           !personalization.previousWritingExamples.isEmpty {
+            sections.append("")
+            sections.append("Previous writing by the same author (style reference only):")
+            for (index, example) in personalization.previousWritingExamples.enumerated() {
+                sections.append("Example \(index + 1):")
+                sections.append(example.text)
+            }
         }
 
         sections.append(contentsOf: [

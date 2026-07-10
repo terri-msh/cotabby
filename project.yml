@@ -12,8 +12,11 @@ packages:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.9.1
   CotabbyInference:
-    url: https://github.com/FuJacob/cotabbyinference.git
-    branch: main
+    url: https://github.com/terri-msh/cotabbyinference.git
+    branch: feature/cotypist-personalization
+  GRDB:
+    url: https://github.com/terri-msh/GRDB.swift.git
+    branch: sqlcipher-spm
   swift-log:
     url: https://github.com/apple/swift-log.git
     from: 1.12.1
@@ -109,6 +112,8 @@ targetTemplates:
         product: Sparkle
       - package: CotabbyInference
         product: CotabbyInference
+      - package: GRDB
+        product: GRDB
       - package: swift-log
         product: InMemoryLogging
       - package: swift-log
@@ -135,12 +140,10 @@ targetTemplates:
           - $(inherited)
           - "@executable_path/../Frameworks"
         MARKETING_VERSION: "1.0"
-        # PRODUCT_NAME follows the target name, so the prod target ships "Cotabby.app" while the dev
-        # target ships "Cotabby Dev.app" — two products that can coexist in /Applications, each with
-        # its own row in System Settings > Privacy. The per-target bundle identifier is set below.
-        PRODUCT_NAME: $(TARGET_NAME)
+        # Each concrete target overrides PRODUCT_NAME and bundle identity below. Internal target
+        # names stay stable to preserve upstream mergeability while the installed product is Cotabbist.
+        PRODUCT_MODULE_NAME: Cotabby
         REGISTER_APP_GROUPS: YES
-        SPARKLE_PUBLIC_ED_KEY: efJeZNfUISOs6npbxI2MLLe7sBB5tT/sVnTk9t/qBSY=
         STRING_CATALOG_GENERATE_SYMBOLS: YES
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
@@ -154,7 +157,10 @@ targets:
       - CotabbyApp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.jacobfu.tabby
+        PRODUCT_BUNDLE_IDENTIFIER: com.terrimsh.cotabbist
+        PRODUCT_NAME: Cotabbist
+        # Cotabbist must never consume Cotabby's signed upstream appcast.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: COTABBIST $(inherited)
   # Local development build. Distinct bundle identifier + product name means a separate, stable
   # TCC identity (Accessibility, Input Monitoring, Screen Recording survive rebuilds), the dev app
   # icon makes it visually distinct, and the COTABBY_DEV compilation condition disables Sparkle so
@@ -166,14 +172,15 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
         # Overridable so a contributor whose personal team rejects the shared id can set their own
-        # COTABBY_DEV_BUNDLE_ID in Signing.local.xcconfig; defaults to the canonical dev identity.
-        PRODUCT_BUNDLE_IDENTIFIER: "$(COTABBY_DEV_BUNDLE_ID:default=com.jacobfu.tabby.dev)"
+        # COTABBIST_DEV_BUNDLE_ID in Signing.local.xcconfig; defaults to the canonical dev identity.
+        PRODUCT_BUNDLE_IDENTIFIER: "$(COTABBIST_DEV_BUNDLE_ID:default=com.terrimsh.cotabbist.dev)"
+        PRODUCT_NAME: Cotabbist Dev
         # Keep this under `base:` so COTABBY_DEV is defined in EVERY configuration, Release included.
         # Do not scope it to `configs: Debug:`. A Release-config dev build (the scheme's Profile and
         # Archive actions) must still compile Sparkle out; otherwise it could pull the prod appcast
         # and replace itself with the released bundle, the exact identity collapse this target exists
         # to prevent.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: COTABBY_DEV $(inherited)
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: COTABBY_DEV COTABBIST $(inherited)
   CotabbyTests:
     type: bundle.unit-test
     platform: macOS
@@ -194,13 +201,13 @@ targets:
           - "@executable_path/../Frameworks"
           - "@loader_path/../Frameworks"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
-        PRODUCT_BUNDLE_IDENTIFIER: com.jacobfu.tabby.CotabbyTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.terrimsh.cotabbist.CotabbyTests
         PRODUCT_MODULE_NAME: $(TARGET_NAME)
         PRODUCT_NAME: $(TARGET_NAME)
         SDKROOT: macosx
         SWIFT_OBJC_INTEROP_MODE: objcxx
         SWIFT_VERSION: "5.0"
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Cotabby.app/Contents/MacOS/Cotabby
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Cotabbist.app/Contents/MacOS/Cotabbist
 schemes:
   Cotabby:
     build:
@@ -223,7 +230,7 @@ schemes:
       config: Release
   # Daily-driver scheme. Builds the dev-identity target so running from Xcode never touches the
   # released app's permissions. No test action here: CotabbyTests is bound to the prod `Cotabby`
-  # target (its TEST_HOST points at "Cotabby.app"), so tests continue to run from the Cotabby scheme.
+  # target (its TEST_HOST points at "Cotabbist.app"), so tests continue to run from the Cotabby scheme.
   "Cotabby Dev":
     build:
       targets:

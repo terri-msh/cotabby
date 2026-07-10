@@ -255,7 +255,7 @@ extension WelcomeView {
             WelcomeNavigation(
                 canGoBack: true,
                 canContinue: !suggestionSettings.responseLanguages.isEmpty,
-                disabledHint: "Add at least one language so Cotabby knows what to write in.",
+                disabledHint: "Add at least one language so Cotabbist knows what to write in.",
                 onBack: { go(to: .template) },
                 onContinue: { go(to: .keybind) }
             )
@@ -289,7 +289,7 @@ extension WelcomeView {
                     .onboardingReveal(0)
 
                 VStack(spacing: 8) {
-                    Text("Welcome to Cotabby")
+                    Text("Welcome to Cotabbist")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
 
                     Text("Ghost-text autocomplete in every app,\ngenerated entirely on your Mac.")
@@ -380,7 +380,7 @@ extension WelcomeView {
             VStack(spacing: 12) {
                 doneStepModelStatus
 
-                WelcomeButton(title: "Start Using Cotabby") {
+                WelcomeButton(title: "Start Using Cotabbist") {
                     onDismiss()
                 }
             }
@@ -429,7 +429,7 @@ extension WelcomeView {
             .frame(width: 44, height: 30)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Cotabby lives in your menu bar")
+                Text("Cotabbist lives in your menu bar")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
 
                 Text("Click the cat to pause suggestions, switch models, or open Settings.")

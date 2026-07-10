@@ -80,7 +80,7 @@ struct AppearancePaneView: View {
                 Toggle(isOn: showIndicatorBinding) {
                     SettingsRowLabel(
                         title: "Show Field Indicator",
-                        description: "Show a small icon at the edge of a field when Cotabby is ready to suggest.",
+                        description: "Show a small icon at the edge of a field when Cotabbist is ready to suggest.",
                         systemImage: "dot.viewfinder"
                     )
                 }
@@ -98,8 +98,8 @@ struct AppearancePaneView: View {
 
                 Toggle(isOn: menuBarIconVisibleBinding) {
                     SettingsRowLabel(
-                        title: "Show Cotabby in Menu Bar",
-                        description: "Keep Cotabby's icon in the menu bar. If hidden, open Cotabby again to show Settings.",
+                        title: "Show Cotabbist in Menu Bar",
+                        description: "Keep Cotabbist's icon in the menu bar. If hidden, open Cotabbist again to show Settings.",
                         systemImage: "menubar.rectangle"
                     )
                 }

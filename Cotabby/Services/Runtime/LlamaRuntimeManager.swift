@@ -14,6 +14,7 @@ final class LlamaRuntimeManager: ObservableObject {
     @Published private(set) var state: RuntimeBootstrapState = .idle
     @Published private(set) var diagnostics = LlamaRuntimeDiagnostics()
     @Published private(set) var availableModels: [RuntimeModelOption] = []
+    @Published private(set) var personalizationProfileEntryCount = 0
 
     private let configuration: LlamaRuntimeConfiguration
     private let runtimeLocator: BundledRuntimeLocator
@@ -22,6 +23,9 @@ final class LlamaRuntimeManager: ObservableObject {
     private var startupModelFilename: String?
     private var cachedRuntime: PreparedLlamaRuntime?
     private var selectedModelFilename: String?
+    private var personalizationCorpus: [String] = []
+    private var personalizationStrength: PersonalizationStrength = .off
+    private var personalizationRevision: UInt64 = 0
 
     /// Read-only view of the model currently selected for autocomplete generation. Used by
     /// downstream observers (the performance metrics recorder) that want to label a recorded
@@ -170,6 +174,15 @@ final class LlamaRuntimeManager: ObservableObject {
     /// Clears the native prompt KV cache without unloading the model.
     func resetPromptCache() {
         core.resetPromptCache()
+    }
+
+    /// Stores the desired profile across model unloads and applies it in the background whenever a
+    /// model is ready. Content remains local and is converted to model-specific token IDs in core.
+    func configurePersonalization(corpus: [String], strength: PersonalizationStrength) {
+        personalizationCorpus = corpus
+        personalizationStrength = strength
+        personalizationRevision &+= 1
+        applyPersonalizationIfPrepared()
     }
 
     /// Decodes `prompt` into the native prompt cache without sampling (the llama half of
@@ -375,6 +388,33 @@ final class LlamaRuntimeManager: ObservableObject {
         diagnostics.lastError = nil
 
         state = .ready("Loaded \(preparedRuntime.resolvedRuntime.modelDisplayName) in-process.")
+        applyPersonalizationIfPrepared()
+    }
+
+    private func applyPersonalizationIfPrepared() {
+        guard cachedRuntime != nil else {
+            personalizationProfileEntryCount = 0
+            return
+        }
+        let corpus = personalizationCorpus
+        let strength = personalizationStrength
+        let revision = personalizationRevision
+        let core = self.core
+        Task { [weak self] in
+            let count = await Task.detached {
+                core.configurePersonalization(
+                    corpus: corpus,
+                    strength: strength,
+                    revision: revision
+                )
+            }.value
+            guard let self, revision == self.personalizationRevision else { return }
+            self.personalizationProfileEntryCount = count
+            CotabbyLogger.runtime.info(
+                "Personalization profile updated",
+                metadata: ["entries": .stringConvertible(count)]
+            )
+        }
     }
 }
 

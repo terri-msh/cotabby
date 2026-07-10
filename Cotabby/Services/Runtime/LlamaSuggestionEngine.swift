@@ -138,7 +138,8 @@ final class LlamaSuggestionEngine {
                                 generation: request.generation,
                                 rawText: raw,
                                 text: normalized,
-                                latency: Date().timeIntervalSince(startTime)
+                                latency: Date().timeIntervalSince(startTime),
+                                requestID: request.requestID
                             ))
                         }
                     }
@@ -202,7 +203,11 @@ final class LlamaSuggestionEngine {
                 rawText: rawSuggestion,
                 text: normalizedSuggestion,
                 latency: latency,
-                suppressionReason: normalization.suppression?.rawValue
+                suppressionReason: normalization.suppression?.rawValue,
+                requestID: request.requestID,
+                averageLogprob: output.averageLogprob,
+                stopReason: output.stopReason,
+                personalizationDiagnostics: output.personalizationDiagnostics
             )
         } catch is CancellationError {
             CotabbyLogger.suggestion.debug("Llama generation cancelled", metadata: baseMetadata)

@@ -34,7 +34,8 @@ enum SuggestionRequestFactory {
         settings: SuggestionSettingsSnapshot,
         configuration: SuggestionConfiguration,
         clipboardContext: String? = nil,
-        visualContextSummary: String? = nil
+        visualContextSummary: String? = nil,
+        personalizationContext: PersonalizationPromptContext? = nil
     ) -> SuggestionRequestBuildResult {
         let prefixText = truncatedPromptPrefix(
             from: context.precedingText,
@@ -86,18 +87,36 @@ enum SuggestionRequestFactory {
         // Custom instructions and persona condition the output rather than being obeyed. The
         // Foundation Models path builds its own messages from these same request fields, so this
         // prompt string is only consumed by the llama engine.
-        let prompt = BaseCompletionPromptRenderer.prompt(
-            prefixText: prefixText,
-            applicationName: context.applicationName,
-            userName: userName,
-            customRules: customRules,
-            extendedContext: activeExtendedContext,
-            languageInstruction: languageInstruction,
-            clipboardContext: boundedClipboardContext,
-            visualContextSummary: boundedVisualContextSummary,
-            surfaceContext: surfaceContext,
-            tokenBudget: configuration.llamaPromptTokenBudget
-        )
+        let prompt: String
+        if let personalizationContext {
+            prompt = CotypistCompletionPromptRenderer.prompt(
+                context: context,
+                prefixText: prefixText,
+                trailingText: String(context.trailingText.prefix(configuration.maxSuffixCharacters)),
+                userName: userName,
+                customRules: customRules,
+                extendedContext: activeExtendedContext,
+                languageInstruction: languageInstruction,
+                clipboardContext: boundedClipboardContext,
+                visualContextSummary: boundedVisualContextSummary,
+                surfaceContext: surfaceContext,
+                personalizationContext: personalizationContext,
+                tokenBudget: configuration.llamaPromptTokenBudget
+            )
+        } else {
+            prompt = BaseCompletionPromptRenderer.prompt(
+                prefixText: prefixText,
+                applicationName: context.applicationName,
+                userName: userName,
+                customRules: customRules,
+                extendedContext: activeExtendedContext,
+                languageInstruction: languageInstruction,
+                clipboardContext: boundedClipboardContext,
+                visualContextSummary: boundedVisualContextSummary,
+                surfaceContext: surfaceContext,
+                tokenBudget: configuration.llamaPromptTokenBudget
+            )
+        }
 
         let request = SuggestionRequest(
             context: context,
@@ -125,6 +144,7 @@ enum SuggestionRequestFactory {
             clipboardContext: boundedClipboardContext,
             visualContextSummary: boundedVisualContextSummary,
             surfaceContext: surfaceContext,
+            personalizationContext: personalizationContext,
             isMultiLineEnabled: settings.isMultiLineEnabled,
             requestID: RequestID.generate()
         )

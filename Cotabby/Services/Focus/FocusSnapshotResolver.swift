@@ -221,7 +221,11 @@ struct FocusSnapshotResolver {
         let contextWindow = boundedContextWindow(text: value, selection: selection)
         let nsValue = contextWindow.text as NSString
         let safeSelectionLocation = min(contextWindow.selection.location, nsValue.length)
-        let trailingStart = min(contextWindow.selection.location + contextWindow.selection.length, nsValue.length)
+        let safeSelectionLength = min(
+            contextWindow.selection.length,
+            max(0, nsValue.length - safeSelectionLocation)
+        )
+        let trailingStart = safeSelectionLocation + safeSelectionLength
         // Surface metadata (window title, field placeholder, page URL), captured once per field
         // session and frozen for its lifetime: re-reading per poll would add cross-process AX
         // round-trips to the hot path, and a retitling window mid-typing would change the prompt
@@ -244,7 +248,23 @@ struct FocusSnapshotResolver {
                         for: kAXPlaceholderValueAttribute as CFString,
                         on: resolvedCandidate.element
                     ),
-                    urlString: wantsURL ? AXHelper.webURL(near: focusedElement) : nil
+                    urlString: wantsURL ? AXHelper.webURL(near: focusedElement) : nil,
+                    fieldDescription: AXHelper.stringValue(
+                        for: kAXDescriptionAttribute as CFString,
+                        on: resolvedCandidate.element
+                    ),
+                    fieldTitle: AXHelper.stringValue(
+                        for: kAXTitleAttribute as CFString,
+                        on: resolvedCandidate.element
+                    ),
+                    fieldHelp: AXHelper.stringValue(
+                        for: kAXHelpAttribute as CFString,
+                        on: resolvedCandidate.element
+                    ),
+                    fieldLanguage: AXHelper.stringValue(
+                        for: "AXLanguage" as CFString,
+                        on: resolvedCandidate.element
+                    )
                 )
             }
         }
@@ -305,6 +325,9 @@ struct FocusSnapshotResolver {
             observedContentEdges: observedContentEdges,
             precedingText: nsValue.substring(to: safeSelectionLocation),
             trailingText: nsValue.substring(from: trailingStart),
+            selectedText: nsValue.substring(
+                with: NSRange(location: safeSelectionLocation, length: safeSelectionLength)
+            ),
             selection: contextWindow.selection,
             isSecure: resolvedCandidate.isSecure,
             isIntegratedTerminal: isIntegratedTerminal,
@@ -313,7 +336,11 @@ struct FocusSnapshotResolver {
             focusedURLString: focusedURLString,
             resolvedFieldStyle: resolvedFieldStyle,
             windowTitle: capturedSurface.windowTitle,
-            fieldPlaceholder: capturedSurface.fieldPlaceholder
+            fieldPlaceholder: capturedSurface.fieldPlaceholder,
+            fieldDescription: capturedSurface.fieldDescription,
+            fieldTitle: capturedSurface.fieldTitle,
+            fieldHelp: capturedSurface.fieldHelp,
+            fieldLanguage: capturedSurface.fieldLanguage
         )
 
         if resolvedCandidate.isSecure {

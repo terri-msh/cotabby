@@ -93,7 +93,7 @@ struct EngineAndModelPaneView: View {
             Button("Delete") { deleteModel(model) }
             Button("Cancel", role: .cancel) {}
         } message: { model in
-            Text("Remove \(model.displayName) from Cotabby's local models folder?")
+            Text("Remove \(model.displayName) from Cotabbist's local models folder?")
         }
     }
 
@@ -326,7 +326,7 @@ struct EngineAndModelPaneView: View {
                     description: lmStudioModelsURL == nil
                         ? "Install LM Studio to load models from its library here."
                         : "Add models from your LM Studio library (~/.lmstudio/models) to the picker " +
-                            "above. Downloads still save to Cotabby's own folder.",
+                            "above. Downloads still save to Cotabbist's own folder.",
                     systemImage: "square.stack.3d.up"
                 )
             }

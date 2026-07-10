@@ -167,6 +167,10 @@ nonisolated struct FocusedInputSnapshot: Equatable {
     let observedContentEdges: ObservedContentEdges?
     let precedingText: String
     let trailingText: String
+    /// Selected text is kept separately from the before/after windows. It is normally empty because
+    /// regular continuation is suppressed while a selection is active, but preserving it lets the
+    /// personalization recorder store an accurate field snapshot.
+    let selectedText: String
     let selection: NSRange
     let isSecure: Bool
 
@@ -218,6 +222,10 @@ nonisolated struct FocusedInputSnapshot: Equatable {
     /// under the same gating. Nil when absent. The initializer default keeps existing call sites
     /// compiling unchanged.
     let fieldPlaceholder: String?
+    let fieldDescription: String?
+    let fieldTitle: String?
+    let fieldHelp: String?
+    let fieldLanguage: String?
 
     /// Explicit initializer keeps `focusChangeSequence` immutable while preserving the old
     /// memberwise-call ergonomics for tests that do not care about focus identity.
@@ -240,6 +248,7 @@ nonisolated struct FocusedInputSnapshot: Equatable {
         observedContentEdges: ObservedContentEdges? = nil,
         precedingText: String,
         trailingText: String,
+        selectedText: String = "",
         selection: NSRange,
         isSecure: Bool,
         isIntegratedTerminal: Bool = false,
@@ -248,7 +257,11 @@ nonisolated struct FocusedInputSnapshot: Equatable {
         focusedURLString: String? = nil,
         resolvedFieldStyle: ResolvedFieldStyle? = nil,
         windowTitle: String? = nil,
-        fieldPlaceholder: String? = nil
+        fieldPlaceholder: String? = nil,
+        fieldDescription: String? = nil,
+        fieldTitle: String? = nil,
+        fieldHelp: String? = nil,
+        fieldLanguage: String? = nil
     ) {
         self.applicationName = applicationName
         self.bundleIdentifier = bundleIdentifier
@@ -264,6 +277,7 @@ nonisolated struct FocusedInputSnapshot: Equatable {
         self.observedContentEdges = observedContentEdges
         self.precedingText = precedingText
         self.trailingText = trailingText
+        self.selectedText = selectedText
         self.selection = selection
         self.isSecure = isSecure
         self.isIntegratedTerminal = isIntegratedTerminal
@@ -273,6 +287,10 @@ nonisolated struct FocusedInputSnapshot: Equatable {
         self.resolvedFieldStyle = resolvedFieldStyle
         self.windowTitle = windowTitle
         self.fieldPlaceholder = fieldPlaceholder
+        self.fieldDescription = fieldDescription
+        self.fieldTitle = fieldTitle
+        self.fieldHelp = fieldHelp
+        self.fieldLanguage = fieldLanguage
     }
 
     var identity: FocusedInputIdentity {
@@ -292,6 +310,7 @@ nonisolated struct FocusedInputSnapshot: Equatable {
             String(selection.location),
             String(selection.length),
             precedingText,
+            selectedText,
             trailingText,
             isSecure ? "secure" : "plain"
         ].joined(separator: "::")
