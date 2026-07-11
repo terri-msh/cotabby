@@ -34,6 +34,9 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
     private var autocompletePromptBytes: [UInt8] = []
     private var autocompletePromptTokens: [Int32] = []
     private var autocompleteSamplingFingerprint: SamplingFingerprint?
+    private var autocompleteCheckpoint: [UInt8] = []
+    private var autocompleteCheckpointTokenCount = 0
+    private static let checkpointTailTokenCount = 64
     /// Monotonic revision prevents an older detached profile build from replacing a newer settings
     /// update if task scheduling acquires `autocompleteLock` out of submission order.
     private var personalizationRevision: UInt64 = 0
@@ -169,6 +172,15 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         // must clear it so a late abort can never flag a recycled sequence slot.
         defer { clearAbortTarget() }
 
+        // A superseded detached task may have spent time queued behind the previous generation's
+        // autocomplete lock. Its own native sequence did not exist when cancellation was forwarded,
+        // so the engine abort flag could only stop the operation that held the lock at that moment.
+        // Do not let the stale task create a fresh sequence and decode its entire prompt after it
+        // finally acquires the lock.
+        guard !Task.isCancelled else {
+            throw CancellationError()
+        }
+
         let sequenceID = try obtainAutocompleteSequence(
             promptTokens: preparation.promptTokens,
             promptBytes: preparation.promptBytes,
@@ -182,7 +194,8 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
             // trim leaves the sampled tokens in KV while the tracker records prompt-only state;
             // that mismatch self-heals (the next reuse trim is rejected too and rebuilds fresh),
             // but it also proves this model can never reuse, so remember that for `prefill`.
-            if !engine.trimKV(sequenceID, Int32(preparation.promptTokens.count)) {
+            if autocompleteCheckpoint.isEmpty,
+               !engine.trimKV(sequenceID, Int32(preparation.promptTokens.count)) {
                 modelRejectsPartialTrims = true
             }
             autocompletePromptBytes = preparation.promptBytes
@@ -241,7 +254,7 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         // sequence can never be reused, so prefilling would only double the cold decode the
         // first real request pays anyway. The flag is learned from the first rejected trim
         // after model load; until then one speculative prefill may still run and be discarded.
-        guard !modelRejectsPartialTrims else {
+        guard !modelRejectsPartialTrims || !autocompleteCheckpoint.isEmpty else {
             CotabbyLogger.runtime.debug("Prefill skipped: the loaded model rejects partial KV trims")
             return
         }
@@ -265,7 +278,8 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         // prompt-only KV. If it is rejected, the warmed sequence still carries the seed and can
         // never be trimmed by the following generate either: drop it instead of recording tracker
         // facts the KV does not match, and remember that warming this model is pointless.
-        if engine.trimKV(sequenceID, Int32(preparation.promptTokens.count)) {
+        if !autocompleteCheckpoint.isEmpty
+            || engine.trimKV(sequenceID, Int32(preparation.promptTokens.count)) {
             autocompletePromptBytes = preparation.promptBytes
             autocompletePromptTokens = preparation.promptTokens
             autocompleteSamplingFingerprint = preparation.fingerprint
@@ -600,6 +614,8 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         autocompletePromptBytes = []
         autocompletePromptTokens = []
         autocompleteSamplingFingerprint = nil
+        autocompleteCheckpoint = []
+        autocompleteCheckpointTokenCount = 0
     }
 
     /// Waits for all in-flight `generate()` and `summarize()` calls to finish, then frees all
@@ -670,6 +686,71 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
                 )
 
                 if reusableTokenCount > 0 {
+                    if !autocompleteCheckpoint.isEmpty,
+                       autocompleteCheckpointTokenCount > 0,
+                       commonTokenPrefix >= autocompleteCheckpointTokenCount {
+                        var checkpoint = autocompleteCheckpoint
+                        if engine.restorePartialCheckpoint(
+                            autocompleteSequenceID,
+                            &checkpoint,
+                            checkpoint.count,
+                            Int32(autocompleteCheckpointTokenCount)
+                        ) {
+                            var decodeTailStart = autocompleteCheckpointTokenCount
+                            let targetCheckpoint = max(
+                                autocompleteCheckpointTokenCount,
+                                promptTokens.count - Self.checkpointTailTokenCount
+                            )
+
+                            if targetCheckpoint > autocompleteCheckpointTokenCount {
+                                let checkpointDelta = Array(
+                                    promptTokens[autocompleteCheckpointTokenCount..<targetCheckpoint]
+                                )
+                                try decodePromptSegment(
+                                    sequenceID: autocompleteSequenceID,
+                                    tokens: checkpointDelta,
+                                    startPosition: autocompleteCheckpointTokenCount,
+                                    options: options,
+                                    forceWordContinuation: false
+                                )
+                                capturePartialCheckpoint(
+                                    sequenceID: autocompleteSequenceID,
+                                    tokenCount: targetCheckpoint
+                                )
+                                _ = engine.resetSequenceSampler(
+                                    autocompleteSequenceID,
+                                    Int32(targetCheckpoint)
+                                )
+                                decodeTailStart = targetCheckpoint
+                            }
+
+                            let tail = Array(promptTokens[decodeTailStart...])
+                            try decodePromptSegment(
+                                sequenceID: autocompleteSequenceID,
+                                tokens: tail,
+                                startPosition: decodeTailStart,
+                                options: options,
+                                forceWordContinuation: options.forceWordContinuation
+                            )
+                            CotabbyLogger.runtime.debug(
+                                "Hybrid prompt checkpoint reused",
+                                metadata: [
+                                    "reused_tokens": .stringConvertible(decodeTailStart),
+                                    "decoded_delta_tokens": .stringConvertible(tail.count)
+                                ]
+                            )
+                            return autocompleteSequenceID
+                        }
+
+                        // A failed restore can leave model memory partially changed. Rebuild the
+                        // sequence instead of attempting the ordinary trim path on uncertain state.
+                        engine.destroySequence(autocompleteSequenceID)
+                        autocompleteSequenceID = -1
+                        autocompleteCheckpoint = []
+                        autocompleteCheckpointTokenCount = 0
+                        return try buildFreshSequence(promptTokens: promptTokens, options: options)
+                    }
+
                     if engine.trimKV(autocompleteSequenceID, Int32(reusableTokenCount)) {
                         let remaining = Array(promptTokens[reusableTokenCount...])
                         if !remaining.isEmpty {
@@ -737,35 +818,113 @@ nonisolated final class LlamaRuntimeCore: @unchecked Sendable {
         promptTokens: [Int32],
         options: LlamaGenerationOptions
     ) throws -> Int32 {
+        guard !Task.isCancelled else {
+            throw CancellationError()
+        }
         let config = Self.samplingConfig(from: options)
         let seqID = engine.createSequence(config)
         guard seqID >= 0 else {
             throw LlamaRuntimeError.generationFailed("Unable to create inference sequence.")
         }
 
-        // The engine samples the first (seed) token at the end of decodePrompt, so set the
-        // word-continuation constraint here, before decoding.
-        engine.setForceWordContinuation(seqID, options.forceWordContinuation)
         // Skip the engine's per-token log-probability work (two O(vocab) passes per token)
         // whenever confidence suppression is disabled — the shipping default — since the value
         // would be summed and then discarded.
         engine.setComputeLogprob(seqID, options.confidenceFloor > -.infinity)
 
-        setAbortTarget(seqID)
-        var tokens = promptTokens
-        let status = engine.decodePrompt(seqID, &tokens, Int32(tokens.count), 0)
-        guard status == .ok else {
-            engine.destroySequence(seqID)
-            if status == .cancelled {
-                // Superseded mid-prefill; the abort exists precisely so the next request does not
-                // wait out the rest of this decode. Quiet cancellation, no runtime error.
-                throw CancellationError()
+        autocompleteCheckpoint = []
+        autocompleteCheckpointTokenCount = 0
+
+        do {
+            let checkpointPosition = promptTokens.count - Self.checkpointTailTokenCount
+            if checkpointPosition > 0 {
+                let prefix = Array(promptTokens[..<checkpointPosition])
+                try decodePromptSegment(
+                    sequenceID: seqID,
+                    tokens: prefix,
+                    startPosition: 0,
+                    options: options,
+                    forceWordContinuation: false
+                )
+                capturePartialCheckpoint(sequenceID: seqID, tokenCount: checkpointPosition)
+                _ = engine.resetSequenceSampler(seqID, Int32(checkpointPosition))
+
+                let tail = Array(promptTokens[checkpointPosition...])
+                try decodePromptSegment(
+                    sequenceID: seqID,
+                    tokens: tail,
+                    startPosition: checkpointPosition,
+                    options: options,
+                    forceWordContinuation: options.forceWordContinuation
+                )
+            } else {
+                try decodePromptSegment(
+                    sequenceID: seqID,
+                    tokens: promptTokens,
+                    startPosition: 0,
+                    options: options,
+                    forceWordContinuation: options.forceWordContinuation
+                )
             }
-            throw LlamaRuntimeError.generationFailed("Prompt decoding failed.")
+        } catch {
+            engine.destroySequence(seqID)
+            autocompleteCheckpoint = []
+            autocompleteCheckpointTokenCount = 0
+            throw error
         }
 
         autocompleteSequenceID = seqID
         return seqID
+    }
+
+    private func decodePromptSegment(
+        sequenceID: Int32,
+        tokens: [Int32],
+        startPosition: Int,
+        options: LlamaGenerationOptions,
+        forceWordContinuation: Bool
+    ) throws {
+        guard !tokens.isEmpty else { return }
+        engine.setForceWordContinuation(sequenceID, forceWordContinuation)
+        engine.setComputeLogprob(sequenceID, options.confidenceFloor > -.infinity)
+        setAbortTarget(sequenceID)
+        var mutableTokens = tokens
+        let status = engine.decodePrompt(
+            sequenceID,
+            &mutableTokens,
+            Int32(mutableTokens.count),
+            Int32(startPosition)
+        )
+        if status == .cancelled {
+            discardSequenceAfterPromptDecodeFailure(sequenceID)
+            throw CancellationError()
+        }
+        guard status == .ok else {
+            discardSequenceAfterPromptDecodeFailure(sequenceID)
+            throw LlamaRuntimeError.generationFailed("Prompt decoding failed.")
+        }
+    }
+
+    private func discardSequenceAfterPromptDecodeFailure(_ sequenceID: Int32) {
+        engine.destroySequence(sequenceID)
+        if autocompleteSequenceID == sequenceID {
+            autocompleteSequenceID = -1
+        }
+        autocompleteCheckpoint = []
+        autocompleteCheckpointTokenCount = 0
+    }
+
+    private func capturePartialCheckpoint(sequenceID: Int32, tokenCount: Int) {
+        let size = engine.partialCheckpointSize(sequenceID)
+        guard size > 0 else { return }
+        var buffer = [UInt8](repeating: 0, count: size)
+        let written = engine.savePartialCheckpoint(sequenceID, &buffer, size)
+        guard written > 0 else { return }
+        if written < buffer.count {
+            buffer.removeLast(buffer.count - written)
+        }
+        autocompleteCheckpoint = buffer
+        autocompleteCheckpointTokenCount = tokenCount
     }
 
     /// Surfaces "this model cannot reuse its prompt KV" once per model load at info level, then

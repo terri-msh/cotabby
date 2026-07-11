@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// File overview:
@@ -12,7 +13,7 @@ struct FieldEdgeIconIndicatorView: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(Color(red: 0.18, green: 0.19, blue: 0.21))
-            Image("MenuBarCatIcon")
+            indicatorImage
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
@@ -23,5 +24,12 @@ struct FieldEdgeIconIndicatorView: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
         .fixedSize()
+    }
+
+    private var indicatorImage: Image {
+        if let image = NSImage(named: NSImage.Name("MenuBarCatIcon")) {
+            return Image(nsImage: image)
+        }
+        return Image(systemName: "text.cursor")
     }
 }

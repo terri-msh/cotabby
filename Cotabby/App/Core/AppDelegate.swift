@@ -110,6 +110,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        // Indicator visibility is presentation-only and intentionally absent from the generation
+        // snapshot. Observe it directly so turning the setting off hides an already-visible panel
+        // immediately instead of waiting for the next focus change.
+        suggestionSettings.$showIndicator
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.updateActivationIndicator(for: self.focusModel.snapshot)
+            }
+            .store(in: &cancellables)
+
         if let focusDebugOverlayController {
             focusModel.$latestPollEvent
                 .compactMap { $0 }
