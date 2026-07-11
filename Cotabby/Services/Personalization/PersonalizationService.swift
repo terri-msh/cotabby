@@ -12,6 +12,10 @@ final class PersonalizationService: ObservableObject {
     @Published private(set) var recordCount = 0
     @Published private(set) var lastProfileRebuildAt: Date?
     @Published private(set) var lastError: String?
+    @Published private(set) var isImportingCotypistHistory = false
+    @Published private(set) var lastCotypistImportCount: Int?
+    @Published private(set) var lastCotypistImportSkippedCount: Int?
+    @Published private(set) var cotypistImportError: String?
 
     let settings: PersonalizationSettingsModel
 
@@ -22,6 +26,8 @@ final class PersonalizationService: ObservableObject {
     private var currentSession: Session?
     private var idleFlushTask: Task<Void, Never>?
     private var delayedProfileTask: Task<Void, Never>?
+    private var cotypistImportTask: Task<Void, Never>?
+    private var cotypistImportGeneration: UInt64 = 0
     private var writesSinceProfileRebuild = 0
     private var profileUpdateHandler: ProfileUpdateHandler?
     private var cancellables = Set<AnyCancellable>()
@@ -52,6 +58,7 @@ final class PersonalizationService: ObservableObject {
                     self.idleFlushTask?.cancel()
                     self.delayedProfileTask?.cancel()
                     self.delayedProfileTask = nil
+                    self.cancelCotypistImport()
                     self.currentSession = nil
                     self.profileUpdateHandler?([], .off)
                 }
@@ -161,10 +168,76 @@ final class PersonalizationService: ObservableObject {
         persistCurrentSession()
     }
 
+    var isCotypistImportAvailable: Bool {
+        CotypistDatabaseImporter.sourceDatabaseExists()
+    }
+
+    func importCotypistHistory() {
+        guard settings.isEnabled else {
+            cotypistImportError = "Enable personalization before importing Cotypist history."
+            return
+        }
+        guard isCotypistImportAvailable else {
+            cotypistImportError = CotypistImportError.sourceDatabaseMissing(
+                CotypistDatabaseImporter.defaultSourceDatabaseURL.path
+            ).localizedDescription
+            return
+        }
+        activateIfNeeded()
+        guard let database else {
+            cotypistImportError = lastError ?? "Cotabbist personalization storage is unavailable."
+            return
+        }
+
+        cancelCotypistImport()
+        cotypistImportGeneration &+= 1
+        let generation = cotypistImportGeneration
+        isImportingCotypistHistory = true
+        lastCotypistImportCount = nil
+        lastCotypistImportSkippedCount = nil
+        cotypistImportError = nil
+
+        let worker = Task.detached(priority: .utility) {
+            try CotypistDatabaseImporter.importHistory(into: database)
+        }
+        cotypistImportTask = Task { @MainActor [weak self] in
+            do {
+                let result = try await withTaskCancellationHandler {
+                    try await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
+                guard let self,
+                      generation == self.cotypistImportGeneration,
+                      self.settings.isEnabled
+                else { return }
+                self.records = result.destinationRecords
+                self.recordCount = result.destinationRecords.count
+                self.lastCotypistImportCount = result.importedRecordCount
+                self.lastCotypistImportSkippedCount = result.skippedRecordCount
+                self.isImportingCotypistHistory = false
+                self.cotypistImportTask = nil
+                self.lastError = nil
+                self.rebuildProfile()
+            } catch is CancellationError {
+                guard let self, generation == self.cotypistImportGeneration else { return }
+                self.isImportingCotypistHistory = false
+                self.cotypistImportTask = nil
+            } catch {
+                guard let self, generation == self.cotypistImportGeneration else { return }
+                self.isImportingCotypistHistory = false
+                self.cotypistImportTask = nil
+                self.cotypistImportError = error.localizedDescription
+                CotabbyLogger.app.error("Unable to import Cotypist history: \(error.localizedDescription)")
+            }
+        }
+    }
+
     func disableAndErase() {
         settings.setEnabled(false)
         idleFlushTask?.cancel()
         delayedProfileTask?.cancel()
+        cancelCotypistImport()
         currentSession = nil
         records = []
         recordCount = 0
@@ -185,6 +258,13 @@ final class PersonalizationService: ObservableObject {
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    private func cancelCotypistImport() {
+        cotypistImportGeneration &+= 1
+        cotypistImportTask?.cancel()
+        cotypistImportTask = nil
+        isImportingCotypistHistory = false
     }
 
     private func activateIfNeeded() {

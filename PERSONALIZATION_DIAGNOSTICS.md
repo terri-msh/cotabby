@@ -67,3 +67,5 @@ prompt includes the very content the normal ledger is designed never to retain.
 **Clear Diagnostics** removes only the content-free ledger. **Erase Personalization Data** removes
 the encrypted writing database, SQLCipher sidecars, Keychain key, and diagnostics, and turns
 learning off. Disabling the learning toggle pauses collection while preserving the encrypted corpus.
+Importing Cotypist history does not modify the source database and can be repeated safely; existing
+source IDs are updated rather than duplicated.

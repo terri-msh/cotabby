@@ -56,6 +56,7 @@ enum SettingsItem: String, CaseIterable, Identifiable {
     case storeUnacceptedWriting
     case personalizationInstructions
     case perAppInstructions
+    case importCotypistHistory
     case personalizationData
     case personalizationDiagnostics
     // Context
@@ -146,6 +147,7 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .storeUnacceptedWriting: return "Learn Without an Accepted Suggestion"
         case .personalizationInstructions: return "Writing Instructions"
         case .perAppInstructions: return "Per-app Instructions"
+        case .importCotypistHistory: return "Import Cotypist History"
         case .personalizationData: return "Personalization Data"
         case .personalizationDiagnostics: return "Personalization Diagnostics"
         case .extendedContext: return "Extended Context"
@@ -229,6 +231,7 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .storeUnacceptedWriting: return "text.badge.plus"
         case .personalizationInstructions: return "text.bubble"
         case .perAppInstructions: return "app.badge"
+        case .importCotypistHistory: return "square.and.arrow.down"
         case .personalizationData: return "lock.doc"
         case .personalizationDiagnostics: return "chart.xyaxis.line"
         case .extendedContext: return "doc.text"
@@ -287,7 +290,7 @@ enum SettingsItem: String, CaseIterable, Identifiable {
             return .writing
         case .learnFromWriting, .personalizationStrength, .crossAppExamples,
              .storeUnacceptedWriting, .personalizationInstructions, .perAppInstructions,
-             .personalizationData, .personalizationDiagnostics:
+             .importCotypistHistory, .personalizationData, .personalizationDiagnostics:
             return .personalization
         case .extendedContext, .contextLivePreview:
             return .context
@@ -353,6 +356,7 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .storeUnacceptedWriting: return "Learn from actual writing even when no suggestion was accepted."
         case .personalizationInstructions: return "Preferences applied to every personalized completion."
         case .perAppInstructions: return "Different writing preferences for individual applications."
+        case .importCotypistHistory: return "Copy and re-encrypt existing local Cotypist writing history."
         case .personalizationData: return "Stored encrypted sessions, profile status, and secure erase."
         case .personalizationDiagnostics: return "Content-free routing, generation, display, and acceptance evidence."
         case .extendedContext: return "A glossary or notes sent with every suggestion."
@@ -520,6 +524,9 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .perAppInstructions:
             return ["per app", "application", "bundle identifier", "instructions", "style",
                     "slack", "mail", "personalization"]
+        case .importCotypistHistory:
+            return ["cotypist", "import", "migration", "migrate", "database", "history",
+                    "transfer", "copy", "sqlcipher", "personalization"]
         case .personalizationData:
             return ["data", "database", "encrypted", "keychain", "erase", "delete", "retention",
                     "history", "sessions", "profile", "privacy"]

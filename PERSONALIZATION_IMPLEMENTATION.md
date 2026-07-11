@@ -69,6 +69,9 @@ diagnostic evidence rather than described as a byte-for-byte Cotypist clone.
 - Retention is 90 days with a hard limit of 10,000 rows.
 - Secure fields, Cotabbist's own UI, URL credentials/query/fragment, and common credential shapes
   are excluded or redacted.
+- Existing Cotypist history can be imported read-only from its SQLCipher database. Records are
+  sanitized again, receive deterministic `cotypist:<source-id>` keys for idempotency, and are
+  re-encrypted with Cotabbist's independent Keychain key. Screenshot blobs are never imported.
 - Previous examples and the profile are built in memory; suggestion text is not stored as a
   separate training event. Accepted text naturally appears in the later field snapshot, while a
   rejected suggestion is replaced by what the user actually writes.

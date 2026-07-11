@@ -17,9 +17,14 @@ nonisolated final class PersonalizationDatabase: @unchecked Sendable {
 
     init(url: URL, key: Data) throws {
         self.url = url
+        let directoryURL = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(),
+            at: directoryURL,
             withIntermediateDirectories: true
+        )
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700],
+            ofItemAtPath: directoryURL.path
         )
 
         var configuration = Configuration()
@@ -31,12 +36,25 @@ nonisolated final class PersonalizationDatabase: @unchecked Sendable {
             try db.execute(sql: "PRAGMA foreign_keys = ON")
         }
         pool = try DatabasePool(path: url.path, configuration: configuration)
+        try Self.restrictStorageFilePermissions(at: url)
         try Self.migrator.migrate(pool)
+        try Self.restrictStorageFilePermissions(at: url)
     }
 
     func save(_ record: UserInputRecord) throws {
         try pool.write { db in
             try record.save(db)
+        }
+    }
+
+    func save(_ records: [UserInputRecord]) throws {
+        guard !records.isEmpty else { return }
+        try pool.write { db in
+            for record in records {
+                guard !Task.isCancelled else { throw CancellationError() }
+                try record.save(db)
+            }
+            guard !Task.isCancelled else { throw CancellationError() }
         }
     }
 
@@ -86,6 +104,19 @@ nonisolated final class PersonalizationDatabase: @unchecked Sendable {
 
     func close() throws {
         try pool.close()
+    }
+
+    private static func restrictStorageFilePermissions(at databaseURL: URL) throws {
+        for url in [
+            databaseURL,
+            URL(fileURLWithPath: databaseURL.path + "-wal"),
+            URL(fileURLWithPath: databaseURL.path + "-shm")
+        ] where FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o600],
+                ofItemAtPath: url.path
+            )
+        }
     }
 
     private static var migrator: DatabaseMigrator {

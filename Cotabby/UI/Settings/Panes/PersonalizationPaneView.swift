@@ -12,6 +12,7 @@ struct PersonalizationPaneView: View {
     @State private var appBundleIdentifier = ""
     @State private var appInstructions = ""
     @State private var isEraseConfirmationPresented = false
+    @State private var isImportConfirmationPresented = false
     @State private var exportError: String?
 
     var body: some View {
@@ -20,6 +21,7 @@ struct PersonalizationPaneView: View {
             tuningSection
             instructionsSection
             appInstructionsSection
+            importSection
             storageSection
             diagnosticsSection
         }
@@ -34,6 +36,17 @@ struct PersonalizationPaneView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This removes the encrypted writing history and its Keychain key. It cannot be undone.")
+        }
+        .confirmationDialog(
+            "Import Cotypist writing history?",
+            isPresented: $isImportConfirmationPresented
+        ) {
+            Button("Import History") {
+                service.importCotypistHistory()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Cotabbist reads the local Cotypist database without modifying it, sanitizes the records, and re-encrypts them with Cotabbist's own Keychain key.")
         }
     }
 
@@ -151,6 +164,54 @@ struct PersonalizationPaneView: View {
                 isEraseConfirmationPresented = true
             }
             .disabled(service.recordCount == 0 && !settings.isEnabled)
+        }
+    }
+
+    private var importSection: some View {
+        Section("Import") {
+            LabeledContent {
+                Button {
+                    isImportConfirmationPresented = true
+                } label: {
+                    Label("Import Cotypist History", systemImage: "square.and.arrow.down")
+                }
+                .disabled(
+                    !settings.isEnabled
+                        || !service.isCotypistImportAvailable
+                        || service.isImportingCotypistHistory
+                )
+            } label: {
+                SettingsRowLabel(
+                    title: "Cotypist History",
+                    description: service.isCotypistImportAvailable
+                        ? "Copy local writing snapshots into Cotabbist without changing the source database."
+                        : "No local Cotypist database was found.",
+                    systemImage: "externaldrive.badge.plus"
+                )
+            }
+            .settingsItem(.importCotypistHistory)
+
+            if service.isImportingCotypistHistory {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Importing and re-encrypting history...")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            if let count = service.lastCotypistImportCount {
+                let skipped = service.lastCotypistImportSkippedCount ?? 0
+                Text("Imported or updated \(count.formatted()) records; skipped \(skipped.formatted()).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let error = service.cotypistImportError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

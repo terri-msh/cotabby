@@ -48,6 +48,7 @@ With explicit consent, Cotabbist learns from local writing history, retrieves re
 - **One-key autocorrect** — fix a likely typo with a single keystroke
 - **Context-aware prompts** — optional app, window, URL, field, clipboard, OCR, prefix, and suffix context
 - **Local personalization** — encrypted writing history, per-app instructions, relevant-example retrieval, and n-gram token bias
+- **Cotypist migration** — read-only import of existing local history into Cotabbist's independently encrypted store
 - **Causal diagnostics** — a content-free local request ledger tracks routing, latency, suppression, display, and acceptance
 
 See [PERSONALIZATION_DIAGNOSTICS.md](PERSONALIZATION_DIAGNOSTICS.md) for the data contract and the
