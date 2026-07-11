@@ -294,7 +294,7 @@ enum TextLayoutCaretEstimator {
             max(observedCharWidth / sampleAverage, Metrics.minimumObservedWidthScale),
             Metrics.maximumObservedWidthScale
         )
-        guard abs(scale - 1) > 0.02 else {
+        guard Swift.abs(scale - 1) > 0.02 else {
             return base
         }
         let scaledSize = min(

@@ -188,7 +188,7 @@ nonisolated final class SymSpell {
             if suggestion == query.input { continue }
             let suggestionChars = Array(suggestion)
             // Cheap length prune before the O(n*m) distance computation.
-            if abs(suggestionChars.count - query.chars.count) > query.maxED { continue }
+            if Swift.abs(suggestionChars.count - query.chars.count) > query.maxED { continue }
             if !considered.insert(suggestion).inserted { continue }
 
             let distance = Self.damerauOSA(query.chars, suggestionChars, maxDistance: query.maxED)
@@ -228,7 +228,7 @@ nonisolated final class SymSpell {
         let targetLen = target.count
         if sourceLen == 0 { return targetLen <= maxDistance ? targetLen : -1 }
         if targetLen == 0 { return sourceLen <= maxDistance ? sourceLen : -1 }
-        if abs(sourceLen - targetLen) > maxDistance { return -1 }
+        if Swift.abs(sourceLen - targetLen) > maxDistance { return -1 }
 
         var prevPrev = [Int](repeating: 0, count: targetLen + 1)
         var prev = [Int](repeating: 0, count: targetLen + 1)

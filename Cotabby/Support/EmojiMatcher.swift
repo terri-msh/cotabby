@@ -211,7 +211,7 @@ nonisolated struct EmojiMatcher {
     private static func isFuzzyMatch(queryChars: [Character], queryCount: Int, candidate: String) -> Bool {
         let candidateChars = Array(candidate)
         let bound = queryCount <= 4 ? 1 : 2
-        if abs(candidateChars.count - queryCount) <= bound,
+        if Swift.abs(candidateChars.count - queryCount) <= bound,
            osaDistance(queryChars, candidateChars) <= bound {
             return true
         }

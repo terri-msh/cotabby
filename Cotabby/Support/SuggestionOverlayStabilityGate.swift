@@ -75,11 +75,11 @@ enum SuggestionOverlayStabilityGate {
         newCaretRect: CGRect,
         millisecondsSinceLastAcceptance: Int?
     ) -> Bool {
-        if abs(currentGeometry.caretRect.origin.y - newCaretRect.origin.y) > caretDriftTolerance {
+        if Swift.abs(currentGeometry.caretRect.origin.y - newCaretRect.origin.y) > caretDriftTolerance {
             return true
         }
         let deltaX = newCaretRect.origin.x - currentGeometry.caretRect.origin.x
-        guard abs(deltaX) > caretDriftTolerance else {
+        guard Swift.abs(deltaX) > caretDriftTolerance else {
             return false
         }
         let isBackward = currentGeometry.isRightToLeft
@@ -143,10 +143,10 @@ enum SuggestionOverlayStabilityGate {
         case (nil, _), (_, nil):
             return true
         case let (old?, new?):
-            return abs(old.origin.x - new.origin.x) > inputFrameTolerance
-                || abs(old.origin.y - new.origin.y) > inputFrameTolerance
-                || abs(old.size.width - new.size.width) > inputFrameTolerance
-                || abs(old.size.height - new.size.height) > inputFrameTolerance
+            return Swift.abs(old.origin.x - new.origin.x) > inputFrameTolerance
+                || Swift.abs(old.origin.y - new.origin.y) > inputFrameTolerance
+                || Swift.abs(old.size.width - new.size.width) > inputFrameTolerance
+                || Swift.abs(old.size.height - new.size.height) > inputFrameTolerance
         }
     }
 }

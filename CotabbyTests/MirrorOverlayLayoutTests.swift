@@ -53,7 +53,7 @@ final class MirrorOverlayLayoutTests: XCTestCase {
 
         // Card center should be within 1pt of caret center after .integral rounding.
         XCTAssertLessThanOrEqual(
-            abs(layout.panelFrame.midX - (caretX + 1)),
+            Swift.abs(layout.panelFrame.midX - (caretX + 1)),
             1.5,
             "Card center should align horizontally to caret X"
         )

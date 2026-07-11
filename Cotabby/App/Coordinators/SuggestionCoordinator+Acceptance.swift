@@ -911,7 +911,7 @@ extension SuggestionCoordinator {
         axRect: CGRect
     ) -> Bool {
         let tolerance = max(10, estimate.caretRect.height * 0.75)
-        return abs(estimate.caretRect.midY - axRect.midY) <= tolerance
+        return Swift.abs(estimate.caretRect.midY - axRect.midY) <= tolerance
     }
 
     /// What one layout-repair attempt decided the overlay geometry should anchor to, plus the
